@@ -1090,3 +1090,19 @@ def test_screenshot_and_wait_count_as_activity(monkeypatch):
     asyncio.run(adbmm.wait(1))
     assert seen == [1, 1, 1]
     assert adbmm._inflight == 0 and adbmm._last_activity > 0
+
+
+def test_run_process_children_never_inherit_server_stdin(monkeypatch):
+    # The server's stdin is the client's JSON-RPC pipe; `adb shell` reads its stdin and
+    # swallowed requests from it, so those tool calls never got an answer.
+    seen = {}
+    real = asyncio.create_subprocess_exec
+
+    async def spy(*args, **kwargs):
+        seen.update(kwargs)
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(adbmm.asyncio, "create_subprocess_exec", spy)
+    returncode, stdout_bytes, _ = asyncio.run(adbmm._run_process("/bin/sh", ["-c", "cat"], 2))
+    assert seen["stdin"] == asyncio.subprocess.DEVNULL
+    assert (returncode, stdout_bytes) == (0, b"")

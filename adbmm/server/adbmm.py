@@ -296,6 +296,9 @@ async def _run_process(
     With log_path, stdout and stderr (merged) go to that file and the returned bytes are empty.
     The kill (on timeout or cancellation) is not awaited: process.wait() resolves only once
     every pipe is closed, and a grandchild that inherited one can keep it open forever.
+    stdin is /dev/null: the server's stdin is the JSON-RPC pipe from the client, and
+    `adb shell`/`adb exec-out` forward their stdin to the device, so an inherited stdin
+    lets a child swallow a client request (the call then never gets an answer).
     """
     log_file = open(log_path, "wb") if log_path else None
     try:
@@ -304,6 +307,7 @@ async def _run_process(
             *args,
             cwd=cwd,
             env=env,
+            stdin=asyncio.subprocess.DEVNULL,
             stdout=log_file or asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT if log_file else asyncio.subprocess.PIPE,
         )
