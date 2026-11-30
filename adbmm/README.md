@@ -73,7 +73,9 @@ Tool names are `mcp__plugin_adbmm_adbmm__<tool>`. Agents must use these tools, n
 
 `run_steps` runs a scripted test: a list of actions in one call. See [RUN_STEPS.md](RUN_STEPS.md) for the step format, the allowed actions and their arguments.
 
-A headless emulator started by the server stops when it is idle (see `ADBMM_IDLE_SHUTDOWN_MIN`) and when the server exits. A windowed one is left running.
+A headless emulator started by the server stops when it is idle (see `ADBMM_IDLE_SHUTDOWN_MIN`) and when the server exits. A windowed one is left running. A tool call still running counts as activity, so it is never stopped under a pending call.
+
+Every tool call has an overall deadline (90 s; `run_steps` 600 s; `build_install` and `start_emulator` use their own timeouts) and returns `Error: <tool> timed out after Ns.` when it passes. The server logs one stderr line per call (tool, device, duration, outcome), visible in Claude Code's MCP log for the server.
 
 `trace_flow(title, trace_dir, tags=[...], package=...)` records only the given logcat tags and/or one app (by app uid, so an app restart keeps recording).
 

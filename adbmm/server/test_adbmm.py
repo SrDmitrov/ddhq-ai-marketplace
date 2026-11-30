@@ -1047,3 +1047,46 @@ def test_idle_watchdog_off_when_minutes_zero(monkeypatch):
     monkeypatch.setattr(adbmm, "_watchdog_task", None)
     adbmm._start_idle_watchdog()
     assert adbmm._watchdog_task is None
+
+
+def test_run_process_timeout_returns_when_grandchild_keeps_pipe_open():
+    # Before the fix the post-kill process.wait() hung forever: the background sleep keeps stdout open.
+    async def run():
+        return await asyncio.wait_for(
+            adbmm._run_process("/bin/sh", ["-c", "sleep 3 & sleep 30"], 0.5), 2
+        )
+
+    with pytest.raises(ValueError, match="timed out after 0.5s"):
+        asyncio.run(run())
+
+
+def test_tracked_deadline_turns_stuck_call_into_error(monkeypatch):
+    monkeypatch.setattr(adbmm, "TOOL_DEADLINE_S", 0.1)
+
+    async def stuck():
+        await asyncio.sleep(5)
+
+    with pytest.raises(ValueError, match="stuck timed out after 0.1s"):
+        asyncio.run(adbmm._tracked(stuck)())
+    assert adbmm._inflight == 0
+
+
+def test_screenshot_and_wait_count_as_activity(monkeypatch):
+    seen = []
+
+    async def fake_impl(device, save_as, scale, mask_sensitive):
+        seen.append(adbmm._inflight)
+        return []
+
+    async def fake_sleep(seconds):
+        seen.append(adbmm._inflight)
+
+    monkeypatch.setattr(adbmm, "_screenshot_impl", fake_impl)
+    monkeypatch.setattr(adbmm, "_inflight", 0)
+    monkeypatch.setattr(adbmm, "_last_activity", 0.0)
+    asyncio.run(adbmm.screenshot(device="emulator-5554"))
+    asyncio.run(adbmm.screenshot_masked(device="emulator-5554"))
+    monkeypatch.setattr(adbmm.asyncio, "sleep", fake_sleep)
+    asyncio.run(adbmm.wait(1))
+    assert seen == [1, 1, 1]
+    assert adbmm._inflight == 0 and adbmm._last_activity > 0

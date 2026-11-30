@@ -205,6 +205,10 @@ _build_failures = 0
 # Idle stop of headless emulators: minutes without a tool call (0 disables).
 IDLE_SHUTDOWN_MIN = float(os.environ.get("ADBMM_IDLE_SHUTDOWN_MIN", "5"))
 IDLE_CHECK_S = 30
+# Overall deadline of one tool call (s), so a stuck call returns an error long before the
+# client's own abort. None: the tool is bounded by its own timeout parameters.
+TOOL_DEADLINE_S = 90
+TOOL_DEADLINES = {"build_install": None, "start_emulator": None, "run_steps": 600}
 # Tool calls running now, and when the last one ended (time.monotonic()).
 _inflight = 0
 _last_activity = time.monotonic()
@@ -290,6 +294,8 @@ async def _run_process(
 
     Kills the child and raises ValueError on timeout, never hangs the event loop.
     With log_path, stdout and stderr (merged) go to that file and the returned bytes are empty.
+    The kill (on timeout or cancellation) is not awaited: process.wait() resolves only once
+    every pipe is closed, and a grandchild that inherited one can keep it open forever.
     """
     log_file = open(log_path, "wb") if log_path else None
     try:
@@ -306,11 +312,15 @@ async def _run_process(
                 process.communicate(), timeout=timeout
             )
         except asyncio.TimeoutError:
-            process.kill()
-            await process.wait()
             raise ValueError(
                 f"{os.path.basename(binary)} {' '.join(args)} timed out after {timeout}s."
             )
+        finally:
+            if process.returncode is None:
+                try:
+                    process.kill()
+                except ProcessLookupError:
+                    pass  # exited meanwhile
     finally:
         if log_file:
             log_file.close()
@@ -344,24 +354,54 @@ def _check(returncode: int, stderr_bytes: bytes, what: str) -> None:
         raise ValueError(f"{what} failed (exit {returncode}): {_decode(stderr_bytes).strip()}")
 
 
-def _returns_errors(func):
-    """Decorator for every tool: turn a ValueError into an 'Error: ...' string result.
+def _tracked(func):
+    """Decorator for every tool, directly or through _returns_errors.
 
-    It also tracks tool activity for the idle watchdog and prepends pending notes to a
-    text result.
+    Counts the call as activity for the idle watchdog while it runs, bounds it by its
+    TOOL_DEADLINES entry (ValueError on expiry) and logs one line per call to stderr.
     """
+    deadline = TOOL_DEADLINES.get(func.__name__, TOOL_DEADLINE_S)
 
     @functools.wraps(func)
     async def wrapper(*args, **kwargs):
         global _inflight, _last_activity
         _inflight += 1
+        started = time.monotonic()
+        outcome = "ok"
         try:
-            result = await func(*args, **kwargs)
-        except ValueError as e:
-            result = f"Error: {e}"
+            return await asyncio.wait_for(func(*args, **kwargs), deadline)
+        except asyncio.TimeoutError:
+            outcome = f"deadline {deadline}s"
+            raise ValueError(f"{func.__name__} timed out after {deadline}s.") from None
+        except BaseException as e:
+            outcome = f"{type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}"[:200]
+            raise
         finally:
             _inflight -= 1
             _last_activity = time.monotonic()
+            print(
+                f"adbmm {func.__name__} device={kwargs.get('device')} "
+                f"{_last_activity - started:.1f}s {outcome}",
+                file=sys.stderr,
+                flush=True,
+            )
+
+    return wrapper
+
+
+def _returns_errors(func):
+    """Decorator for text tools: _tracked, plus a ValueError becomes an 'Error: ...' string result.
+
+    It also prepends pending notes to a text result.
+    """
+    tracked = _tracked(func)
+
+    @functools.wraps(func)
+    async def wrapper(*args, **kwargs):
+        try:
+            result = await tracked(*args, **kwargs)
+        except ValueError as e:
+            result = f"Error: {e}"
         if _pending_notes and isinstance(result, str):
             result = "\n".join([*_pending_notes, result])
             _pending_notes.clear()
@@ -1734,6 +1774,7 @@ async def _screenshot_impl(
 
 
 @mcp.tool()
+@_tracked
 async def screenshot(device: str | None = None, save_as: str | None = None, scale: int = 2) -> list:
     """Orientative screenshot, downscaled by integer `scale` (1-4, default 2: 1080x2400 -> 540x1200).
 
@@ -1746,6 +1787,7 @@ async def screenshot(device: str | None = None, save_as: str | None = None, scal
 
 
 @mcp.tool()
+@_tracked
 async def screenshot_masked(device: str | None = None, save_as: str | None = None, scale: int = 2) -> list:
     """Capture the screen with every credential field blacked out. Requires user approval.
 
@@ -2124,6 +2166,7 @@ async def unlock(pin: str | None = None, device: str | None = None) -> str:
 
 
 @mcp.tool()
+@_returns_errors
 async def wait(seconds: float) -> str:
     """Sleep for up to 10 seconds (capped)."""
     seconds = max(0.0, min(10.0, seconds))
