@@ -14,7 +14,7 @@ import backlog
 import bmlog
 import bmqueue
 
-AFTER_PLAN = ("implementation", "merged")
+AFTER_PLAN = ("implementation", "qa", "merged")
 SKIP = ("deployed", "closed")
 
 

@@ -1,6 +1,6 @@
 ---
 name: proposal-handoff
-description: Record a proposal (feature or change request) event in the backoffice (the proposals folder, `features` by default, and its backlog). Use when a proposal is requested, picked, analysed, its plan is approved or changed, its branch is created, feedback with another platform opens or settles, it is implemented, merged, reopened or deployed, it is dropped without a code change, it gets a tracker reference, it turns out to be a bug, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
+description: Record a proposal (feature or change request) event in the backoffice (the proposals folder, `features` by default, and its backlog). Use when a proposal is requested, picked, analysed, its plan is approved or changed, its branch is created, feedback with another platform opens or settles, it is implemented, enters QA, is merged, reopened or deployed, it is dropped without a code change, it gets a tracker reference, it turns out to be a bug, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
 ---
 
 # Proposal handoff
@@ -33,7 +33,8 @@ For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`no_jira_<s
 | `plan-changed` | An approved plan changes (platform feedback, PR changes). | `plan_file`; `platforms` if they change; `facts` |
 | `feedback-opened` / `feedback-settled` | An exchange with another platform opens / is settled. | — |
 | `implemented` | The implementation is complete, tested and committed. | `facts` (branch, commits, adjustments, pending work on other platforms) |
-| `merged` / `reopened` / `deployed` | The PR is merged into the integration branch / post-merge feedback needs code changes / the change runs in production. | — |
+| `qa-started` | Implementation is ready for QA, or a merged entry needs QA again after a late bug. Run the `qa` skill. | — |
+| `merged` / `reopened` / `deployed` | The PR is merged into the integration branch, after QA / from `qa` or `merged`; from `qa` only on the user's word, or for a finding that needs re-planning (then `plan-changed` with an annex) / the change runs in production. | — |
 | `closed` | The proposal ends without a code change, from `created` or `analysis`. | `reason`: `already-fixed`, `not-reproducible`, `duplicate` or `wont-fix`; `note` |
 | `rename` | The entry gets a tracker reference. | `refs` |
 | `reclassify` | The proposal is really a bug. | `to: bugs`; `severity` (required) |
@@ -43,7 +44,7 @@ Proposals have no planning event: the entry stays in `analysis` until the plan i
 
 Fields: `platforms` are the other platforms the plan touches (the keys of `platforms` in `.claude/backoffice.json`); `sources` are files, tracker keys, email subject/sender/date or thread hints; `facts` hold only what the transcript cannot show (a decision taken outside the session, a PR state). Before a substantial `amend` of a non-deliverable document (deployment plan, procedure), get the user's approval and say so in `facts`.
 
-Sync: when the user asks to refresh the backlog, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bm.py" sync` and relay its changes and attention lines. Never set `deployed` from a sync; ask the user.
+Sync: when the user asks to refresh the backlog, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bm.py" sync` and relay its changes and attention lines. Sync never sets `merged` or `deployed`; ask the user.
 
 ## Agents
 

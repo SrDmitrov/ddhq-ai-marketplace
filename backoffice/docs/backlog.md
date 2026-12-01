@@ -2,16 +2,6 @@
 
 Maintenance doc, not loaded by the plugin. Goals for future versions.
 
-## QA stage between plan and solution report
-
-Add a QA phase to the bug (and possibly proposal) lifecycle, between `plan`/`implementation` and the
-solution report. It needs its own status, event, document (for example `qa.md`) and phase-boundary
-trigger, plus updates to the backlog skill, `check_backlog.py` and the board generator.
-
-Status: deferred. Out of scope for the first version, which covers the port of the elpibe POC to this
-plugin and the terminal `closed` status (see [../POC_ANALYSIS.md](../POC_ANALYSIS.md), D8 and open
-question 5).
-
 ## Headless BM runtime
 
 Instead of asking the main session to spawn the queued BMs at the end of the turn, the Stop hook would

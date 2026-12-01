@@ -20,15 +20,15 @@ SubagentStop gate ── checks report + documents; commits checkpoint, last_upd
 |---|---|
 | `bm.py` | `backlog.csv`, entry folders, `closure.md`, `.backoffice.json`, `_finished/` moves, the queue |
 | BM agents | the documents of their entry, nothing else |
-| Main session | nothing under the docs roots (`backlog.*` denied, entry documents ask) |
+| Main session | `<entry>/qa/` (QA evidence and `results.json`, no prompt); nothing else under the docs roots (`backlog.*` denied, entry documents ask) |
 
 ## Events
 
-Row events (script only): `picked`, `planning-started` (bugs), `implementation-started`, `feedback-opened`, `feedback-settled`, `merged`, `reopened`, `deployed`, `closed`, `rename`, `reclassify`, `sync`.
+Row events (script only): `picked`, `planning-started` (bugs), `implementation-started`, `feedback-opened`, `feedback-settled`, `qa-started`, `merged`, `reopened`, `deployed`, `closed`, `rename`, `reclassify`, `sync`.
 
 Document events (row part by the script, documents by a BM): `new`, `diagnosis-done` (bugs) / `analysis-done` (proposals), `plan-approved`, `plan-changed`, `implemented`, `amend`.
 
-Transitions, required fields and board columns live in [kinds.json](kinds.json). `closed` ends an entry without a code change (`already-fixed`, `not-reproducible`, `duplicate`, `wont-fix`) and writes `closure.md`; it is allowed from `created`, `diagnosis` and `plan` (bugs) or `created` and `analysis` (proposals).
+Transitions, required fields and board columns live in [kinds.json](kinds.json). Lifecycle: `implementation` -> `qa` -> `merged` -> `deployed`. `merged` is allowed only from `qa`; `qa-started` also moves a merged entry back to `qa` after a late bug, and `reopened` goes from `qa` or `merged` to `implementation`. `closed` ends an entry without a code change (`already-fixed`, `not-reproducible`, `duplicate`, `wont-fix`) and writes `closure.md`; it is allowed from `created`, `diagnosis` and `plan` (bugs) or `created` and `analysis` (proposals).
 
 ## Setup in a project
 
@@ -49,8 +49,9 @@ Requirements: Python 3.8+ as `python3`, git. Standard library only.
 
 ```
 bm.py submit                      packet on stdin (main session, through the handoff skills)
-bm.py sync [--kind K] [--quiet]   dates from files, merged on git evidence, _finished/ moves, attention lines
+bm.py sync [--kind K] [--quiet]   dates from files, _finished/ moves, attention lines (never sets merged)
 bm.py validate [--kind K] [--entry SLUG]
+bm.py qa-report <entry>           validate <entry>/qa/results.json, write <entry>/qa_report.html
 setup.py detect | apply           project setup (through /backoffice:setup)
 bm.py packet|digest|images|evidence|next-annex ...   BM agents only
 bm_report.py <run folder> | --all   monitoring report
@@ -67,6 +68,17 @@ While a Claude Code session is open in the project, the plugin's MCP server (`bo
 - It is read-only. It listens on 127.0.0.1 and accepts only `127.0.0.1` or `localhost` as the Host. It serves only files inside entry folders.
 - Several sessions of one project share the port. If the serving session ends, another open session takes over within 5 seconds. With no session open, nothing is served.
 
+## QA
+
+The `qa` skill (`/backoffice:qa <entries>`) runs QA in the main session, for bugs and proposals alike. It plans cases per platform, gets your approval, executes them, records evidence and results, and reports. Platform rules live in `skills/qa/references/` (backend, Android, web; iOS cases go to you as a manual checklist).
+
+- Working files go in `<entry>/qa/`: `results.json`, `<CASE-ID>/` evidence and `notes.md`, `_shared/`, `_scripts/`, `_host/`. The guard lets the main session write there without asking.
+- `bm.py qa-report <entry>` validates `results.json` and renders `<entry>/qa_report.html`. The skill publishes it as an artifact and keeps the link in `results.json`.
+- The board shows the `qa` column and lists the files of `qa/` in the entry modal. The HTML report shows as text there; use the artifact link.
+- QA ends in `merged` only when the PR merges. Failures stay in `qa`; `reopened` needs your word or a finding that needs re-planning.
+
+Migration: entries already in `implementation` need `qa-started` before `merged`. `sync` no longer sets `merged`; it prints an attention line when a branch is merged without QA.
+
 ## Worktrees
 
 The docs root resolves to the main checkout, so worktree sessions use the same tree and the same locks. Setup adds the main checkout's docs root and state folder to `additionalDirectories`, so worktree sessions may write there. Run setup itself from the main checkout when the sandbox is on.
@@ -81,7 +93,7 @@ Hooks append to `<state_dir>/logs/<date>_<session>/events.jsonl` and archive BM 
 kinds.json              per kind: statuses, events, fields, board columns, agent, handoff skill
 config.example.json     project configuration template
 agents/                 backoffice-manager-bugs, backoffice-manager-proposals
-skills/                 setup, backoffice-format (shared), bug-*/proposal-* handoff and file skills with templates
+skills/                 setup, qa (shared QA harness, report template, platform references), backoffice-format (shared), bug-*/proposal-* handoff and file skills with templates
 hooks/                  hooks.json and the hook scripts
 scripts/                bm.py and its modules, setup.py, bm_report.py, board_server.py (MCP + HTTP)
 .mcp.json               starts board_server.py with each session
@@ -90,4 +102,4 @@ board/                  live board page (HTML, CSS, scripts, Markdown renderer),
 docs/                   POC analysis, peer reviews, v1 plan, backlog
 ```
 
-Out of v1: a QA stage and a headless runtime ([docs/backlog.md](docs/backlog.md)).
+Out of v1: a headless runtime ([docs/backlog.md](docs/backlog.md)).

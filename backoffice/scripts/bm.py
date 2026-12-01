@@ -3,7 +3,8 @@
 
 Main session:
   bm.py submit            read a BM HANDOFF packet on stdin, apply its row part, queue its document part
-  bm.py sync [--quiet] [--kind K]   refresh last_update, set merged on git evidence, move finished folders
+  bm.py sync [--quiet] [--kind K]   refresh last_update, move finished folders, flag merges that skip QA
+  bm.py qa-report ENTRY   validate ENTRY/qa/results.json and render ENTRY/qa_report.html
   bm.py validate [--kind K] [--entry TITLE]
 BM agent (queued items, one entry per agent):
   bm.py packet IDS | digest IDS | images IDS [--only 3,4] | evidence ID SRC [NAME] | next-annex ID PLATFORM
@@ -23,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import backlog  # noqa: E402
 import bmqueue  # noqa: E402
 import check_backlog  # noqa: E402
+import qa_report  # noqa: E402
 import transcript  # noqa: E402
 from config import CHECKPOINT, CLOSURE, FINISHED, ConfigError, Project  # noqa: E402
 
@@ -31,6 +33,8 @@ FIELDS = ("kind", "entry", "new", "event", "refs", "severity", "priority", "repo
 MULTILINE = ("facts", "note")
 DOC_FIELDS = ("plan_file", "sources", "facts")
 NONE_VALUES = ("", "none", "-")
+QA_MERGED = {"implementation": "without QA: run QA, then submit merged",
+             "qa": "while in QA: submit merged when QA is done"}
 
 
 class Refused(Exception):
@@ -422,7 +426,7 @@ def submit_reclassify(project, kind, ev, name, folder, packet):
 # ---------- sync ----------
 
 def sync(project, kinds, quiet=False):
-    """Refresh last_update, set merged on git evidence, move finished folders; report attention lines."""
+    """Refresh last_update, move finished folders; report attention lines (merge status is never set from git)."""
     out = Change()
     attention = []
     hours = project.cfg["finish_after_hours"]
@@ -445,8 +449,6 @@ def sync(project, kinds, quiet=False):
                 in_int = bool(branches) and all(b in integration or merged_by_log(project, "integration", b)
                                                 for b in branches)
                 in_rel = bool(branches) and all(b in release or merged_by_log(project, "release", b) for b in branches)
-                if not quiet and row["status"] == "implementation" and in_int:
-                    out.set(row, "status", "merged", label)
                 finished = folder and os.path.basename(os.path.dirname(folder)) == FINISHED
                 ready = (row["status"] == "deployed" and in_int and in_rel) or row["status"] == "closed"
                 if folder and not finished and ready and older_than(row["last_update"], hours):
@@ -463,6 +465,9 @@ def sync(project, kinds, quiet=False):
                     attention.append("- attention: %s: awaiting feedback" % label)
                 if row["status"] == "created" and row.get(level_col) in ("critical", "high"):
                     attention.append("- attention: %s: new, %s %s" % (label, level_col, row[level_col]))
+                if in_int and row["status"] in QA_MERGED:
+                    attention.append("- attention: %s: merged into %s %s" % (label, project.branch_ref("integration"),
+                                                                           QA_MERGED[row["status"]]))
                 if row["status"] in project.kinds[kind]["active"] and older_than(row["last_update"], stale * 24):
                     attention.append("- attention: %s: stale in %s since %s" % (label, row["status"], row["last_update"]))
                 if row["status"] == "merged":
@@ -618,6 +623,16 @@ def cmd_next_annex(project, item_id, platform):
     return ["%s-%d.md" % (stem, max(taken, default=0) + 1)]
 
 
+def cmd_qa_report(project, entry):
+    found = backlog.locate(project, entry)
+    if not found:
+        raise Refused("entry folder %s not found" % entry)
+    try:
+        return qa_report.render(found[1])
+    except qa_report.QaError as e:
+        raise Refused(e)
+
+
 def commit(project, items):
     """Close finished items: entry checkpoint, last_update today, items done. Used by the exit gate."""
     lines = []
@@ -666,6 +681,7 @@ def main(argv=None):
     p_an = sub.add_parser("next-annex", help="BM: next free annex file name")
     p_an.add_argument("item")
     p_an.add_argument("platform", help="main or a platform plan name")
+    sub.add_parser("qa-report", help="render <entry>/qa_report.html from <entry>/qa/results.json").add_argument("entry")
     p_sync = sub.add_parser("sync", help="refresh dates, merges and _finished/ moves")
     p_sync.add_argument("--kind", default="all")
     p_sync.add_argument("--quiet", action="store_true", help="dates and moves only, no output")
@@ -690,6 +706,8 @@ def main(argv=None):
             lines = cmd_evidence(project, args.item, args.src, args.name, args.replace)
         elif args.cmd == "next-annex":
             lines = cmd_next_annex(project, args.item, args.platform)
+        elif args.cmd == "qa-report":
+            lines = cmd_qa_report(project, args.entry)
         elif args.cmd == "sync":
             lines = sync(project, kinds, quiet=args.quiet)
             if args.quiet:

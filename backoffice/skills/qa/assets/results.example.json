@@ -1,0 +1,84 @@
+{
+  "title": "QA - checkout-fix",
+  "project": "Example Shop",
+  "platforms": ["android"],
+  "entries": ["2026-12-01_checkout-fix"],
+  "summary": "QA of the checkout fix on the Android DEV build. Payment and order history were exercised; the camera flow was checked by the user.",
+  "meta": {
+    "build": "debug 2.4.3 (abc1234)",
+    "environment": "DEV",
+    "devices": "Pixel 7 emulator, API 34",
+    "run_dates": "2026-12-01",
+    "run_by": "agent + user"
+  },
+  "artifact_url": "",
+  "verdict": "One P0 case fails: the order total ignores the discount. Do not merge until fixed.",
+  "pending": [
+    {"case": "AND-PAY-03", "need": "User to scan the QR code with the device camera."}
+  ],
+  "findings": [
+    {
+      "title": "Discount not applied to the order total",
+      "detail": "`CheckoutViewModel.kt:142` sums item prices before `applyDiscount()` runs; the backend receives the undiscounted total.",
+      "cases": ["AND-PAY-02"]
+    }
+  ],
+  "other_platforms": [
+    {"platform": "ios", "item": "Does the order total include the discount?", "answer": ""}
+  ],
+  "data_created": [
+    {"what": "order", "id": "ORD-1042", "note": "created in AND-PAY-01, DEV only"}
+  ],
+  "run_notes": ["Emulator restarted once after the idle timeout; no effect on results."],
+  "groups": [
+    {"id": "PAY", "title": "Payments", "description": "Checkout with discounts and card payments (`CHK-12`). Test cards only, on DEV."}
+  ],
+  "cases": [
+    {
+      "id": "AND-PAY-01",
+      "group": "PAY",
+      "title": "Pay an order with a test card",
+      "refs": ["EPSE-100"],
+      "priority": "P0",
+      "manual": false,
+      "preconditions": "Test account with one item in the cart.",
+      "steps": ["Open the cart.", "Tap Pay.", "Enter the test card and confirm."],
+      "expected": "The order is created and the confirmation screen shows the order number.",
+      "status": "pass",
+      "note": "Order ORD-1042 created.",
+      "fail": {"expected": "", "observed": "", "cause": "", "impact": ""}
+    },
+    {
+      "id": "AND-PAY-02",
+      "group": "PAY",
+      "title": "Discount code reduces the total",
+      "refs": ["EPSE-100"],
+      "priority": "P0",
+      "manual": false,
+      "preconditions": "Valid 10% discount code.",
+      "steps": ["Add an item priced 10.00.", "Apply the code.", "Open the payment screen."],
+      "expected": "The total is 9.00.",
+      "status": "fail",
+      "note": "Total stays 10.00.",
+      "fail": {
+        "expected": "Total 9.00",
+        "observed": "Total 10.00 on the payment screen and in the request body",
+        "cause": "This change: the discount is applied after the total is computed.",
+        "impact": "Customers are overcharged when they use a code."
+      }
+    },
+    {
+      "id": "AND-PAY-03",
+      "group": "PAY",
+      "title": "Pay with a QR code",
+      "refs": [],
+      "priority": "P1",
+      "manual": true,
+      "preconditions": "Physical device with a camera.",
+      "steps": ["Open Pay by QR.", "Scan the code shown on the web checkout."],
+      "expected": "The order is paid and the web page updates.",
+      "status": "pass",
+      "note": "Verified by the user, no recorded evidence."
+    }
+  ]
+}
