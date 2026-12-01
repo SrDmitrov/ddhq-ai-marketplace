@@ -91,7 +91,7 @@ class Board:
     def __init__(self, project):
         self.project = project
         self.port = int(project.cfg["board_port"])
-        self.url = "http://127.0.0.1:%d/" % self.port
+        self.url = project.board_url()
         self.server = None
         self.error = None
         handler = type("BoundHandler", (Handler,), {"project": project, "port": self.port})

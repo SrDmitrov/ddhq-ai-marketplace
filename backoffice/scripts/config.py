@@ -105,6 +105,11 @@ class Project:
     def template(self, name):
         return os.path.join(PLUGIN_ROOT, "templates", self.cfg["language"], name)
 
+    def board_url(self):
+        """Address of the live board, or None when setup assigned no `board_port`."""
+        port = self.cfg.get("board_port")
+        return "http://127.0.0.1:%d/" % int(port) if port else None
+
     # Kind data
     def header(self, kind):
         k = self.kinds[kind]

@@ -59,7 +59,7 @@ bm_report.py <run folder> | --all   monitoring report
 
 ## Board
 
-While a Claude Code session is open in the project, the plugin's MCP server (`board`, [scripts/board_server.py](scripts/board_server.py)) serves a live board at `http://127.0.0.1:<port>/`. Ask Claude for the board, or call the `board_url` tool, to get the address. Each project has its own port, `board_port` in `.claude/backoffice.json`: setup picks a random free one in 8701-8799 the first time and keeps it on every later run, so the URL can be bookmarked and several projects can run their boards side by side.
+While a Claude Code session is open in the project, the plugin's MCP server (`board`, [scripts/board_server.py](scripts/board_server.py)) serves a live board at `http://127.0.0.1:<port>/`. The address is shown when a session starts or resumes; ask Claude for the board, or call the `board_url` tool, to get it again. Each project has its own port, `board_port` in `.claude/backoffice.json`: setup picks a random free one in 8701-8799 the first time and keeps it on every later run, so the URL can be bookmarked and several projects can run their boards side by side.
 
 - One page with a tab per kind; bugs use a red accent and proposals a blue one. The same filters apply to both tabs.
 - Columns come from each kind's `board.columns` in [kinds.json](kinds.json). Rows whose status is in `board.hidden` (`closed` by default) are left off the board and out of the counts.
