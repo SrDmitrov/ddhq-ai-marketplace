@@ -1,0 +1,53 @@
+---
+name: bug-handoff
+description: Record a bug event in the backoffice (docs/bugs and its backlog). Use when a bug is reported, picked, diagnosed, its planning starts, its plan is approved or changed, its fix branch is created, feedback with another platform opens or settles, it is implemented, merged, reopened or deployed, it ends without a code change, it gets a tracker reference, it turns out to be a proposal, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
+---
+
+# Bug handoff
+
+You report what happened. `bm.py` applies the backlog row at once; for document events, a background agent writes the documents when your turn ends. Never edit entry files, `backlog.csv` or `backlog.html` yourself.
+
+## Submit
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bm.py" submit <<'EOF'
+BM HANDOFF
+kind: bugs
+entry: <entry folder name>
+event: <event>
+<fields>
+EOF
+```
+
+For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`no_jira_<slug>` without a reference; slug in lowercase words joined by hyphens). Tell the user the result in one line. A `refused:` line means nothing changed: fix the packet, or ask the user for the missing fact.
+
+## Events
+
+| Event | When | Fields |
+|---|---|---|
+| `new` | A bug report arrives (email, Jira issue, user) and no entry exists. | `severity`; `report_date` if not today; `refs` for several references; `sources`; `facts` |
+| `picked` | The user picks a `created` bug to work on. | — |
+| `diagnosis-done` | The diagnosis is settled in the session. | `severity` (definitive); `facts` |
+| `planning-started` | The user explicitly starts planning the fix. | — |
+| `plan-approved` | The user approves the plan (ExitPlanMode accepted). | `plan_file`; `platforms`; `branch` if it exists |
+| `implementation-started` | The fix branch exists after the plan was approved without one. | `branch` |
+| `plan-changed` | An approved plan changes (platform feedback, PR changes). | `plan_file`; `platforms` if they change; `facts` |
+| `feedback-opened` / `feedback-settled` | An exchange with another platform opens / is settled. | — |
+| `implemented` | The implementation is complete, tested and committed. | `facts` (branch, commits, verification) |
+| `merged` / `reopened` / `deployed` | The PR is merged into the integration branch / post-merge feedback needs code changes / the fix runs in production. | — |
+| `closed` | The bug ends without a code change, from `created`, `diagnosis` or `plan`. | `reason`: `already-fixed`, `not-reproducible`, `duplicate` or `wont-fix`; `note` (e.g. the fixing commit or the duplicated entry) |
+| `rename` | The entry gets a tracker reference. | `refs` |
+| `reclassify` | The bug is really a proposal. | `to: proposals`; `priority` if known |
+| `amend` | Late facts or corrections for existing documents. | `docs` (file names); `facts` |
+
+Severity: `critical` (a critical flow is blocked in production, e.g. payments, order creation), `high` (not directly blocking, but impacts persisted data), `medium` (no blocking or data impact, but the logic misbehaves), `low` (anything else). At `new`: the reported level, or a preliminary upward estimate. At `diagnosis-done`: the definitive level.
+
+Fields: `platforms` are the other platforms the plan touches (the keys of `platforms` in `.claude/backoffice.json`); `sources` are files, tracker keys, email subject/sender/date or thread hints; `facts` hold only what the transcript cannot show (a decision taken outside the session, a PR state). Before a substantial `amend` of a non-deliverable document (deployment plan, procedure), get the user's approval and say so in `facts`.
+
+Sync: when the user asks to refresh the backlog, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bm.py" sync` and relay its changes and attention lines. Never set `deployed` from a sync; ask the user.
+
+## Agents
+
+At the end of the turn a hook lists the agents to spawn; make exactly those calls. Never send a new event to a running agent: submit it.
+
+A report line `Needs: <fact>` means the agent stopped on a gap. Ask the user with AskUserQuestion, then send the answer to the same agent with SendMessage, saying it is the user's decision. Relay each report in 1-3 lines: entry, what changed, any `source ...: differs`.

@@ -1,0 +1,130 @@
+"""Plugin and project configuration: kinds.json (plugin) and .claude/backoffice.json (project).
+
+The docs root always resolves to the main checkout, so worktree sessions and the main session share one tree.
+"""
+import json
+import os
+import re
+import subprocess
+
+PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CONFIG_NAME = os.path.join(".claude", "backoffice.json")
+FINISHED = "_finished"
+CHECKPOINT = ".backoffice.json"
+CLOSURE = "closure.md"
+
+DEFAULTS = {
+    "project": "",
+    "language": "es",
+    "docs_root": "docs",
+    "state_dir": ".backoffice",
+    "tracker": {"name": "Jira", "key_regex": r"^[A-Z][A-Z0-9]*-\d+$", "none": "no_jira"},
+    "branches": {"integration": "development", "release": "master", "remote": "origin"},
+    "environments": {"production": "PRO", "development": "DEV"},
+    "home_platform": "",
+    "platforms": {},
+    "sources": [],
+    "finish_after_hours": 48,
+    "stale_after_days": 7,
+}
+
+
+class ConfigError(Exception):
+    pass
+
+
+def _git(args, cwd):
+    try:
+        out = subprocess.run(["git"] + args, cwd=cwd, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
+def main_checkout(start):
+    """Main checkout of the repository that contains `start` (worktrees resolve to it), or `start` outside git."""
+    common = _git(["rev-parse", "--path-format=absolute", "--git-common-dir"], start)
+    if common and os.path.basename(common) == ".git":
+        return os.path.dirname(common)
+    top = _git(["rev-parse", "--show-toplevel"], start)
+    return top or os.path.abspath(start)
+
+
+def start_dir(event=None):
+    """Where to look for the project: CLAUDE_PROJECT_DIR, else the hook event's cwd, else the process cwd."""
+    return os.environ.get("CLAUDE_PROJECT_DIR") or (event or {}).get("cwd") or os.getcwd()
+
+
+def _merge(base, extra):
+    out = dict(base)
+    for key, value in (extra or {}).items():
+        out[key] = _merge(base[key], value) if isinstance(value, dict) and isinstance(base.get(key), dict) else value
+    return out
+
+
+class Project:
+    """Resolved configuration of one project."""
+
+    def __init__(self, start=None, event=None, fast=False):
+        """fast (hooks): look only in `start` and, for a linked worktree, its main checkout, so hooks stay cheap in
+        projects that do not use the plugin. Otherwise (CLI) also try the git top level of `start`."""
+        start = start or start_dir(event)
+        path = os.path.join(start, CONFIG_NAME)
+        if not os.path.isfile(path):
+            if fast and not os.path.isfile(os.path.join(start, ".git")):
+                raise ConfigError("no %s in %s" % (CONFIG_NAME, start))
+            bases = [main_checkout(start)]
+            if not fast:
+                bases.insert(0, _git(["rev-parse", "--show-toplevel"], start) or start)
+            path = next((os.path.join(b, CONFIG_NAME) for b in bases if os.path.isfile(os.path.join(b, CONFIG_NAME))),
+                        None)
+            if not path:
+                raise ConfigError("no %s in %s or its repository" % (CONFIG_NAME, start))
+        self.checkout = main_checkout(os.path.dirname(os.path.dirname(path)))
+        with open(path, encoding="utf-8") as fh:
+            self.cfg = _merge(DEFAULTS, json.load(fh))
+        with open(os.path.join(PLUGIN_ROOT, "kinds.json"), encoding="utf-8") as fh:
+            self.kinds_all = json.load(fh)
+        self.kinds = {k: v for k, v in self.kinds_all.items() if isinstance(v, dict) and "events" in v}
+        self.config_path = path
+        self.docs = os.path.join(self.checkout, self.cfg["docs_root"])
+        self.state = os.path.join(self.checkout, self.cfg["state_dir"])
+        self.tracker_re = re.compile(self.cfg["tracker"]["key_regex"])
+        self.none = self.cfg["tracker"]["none"]
+
+    # Paths
+    def root(self, kind):
+        return os.path.join(self.docs, kind)
+
+    def state_path(self, *parts):
+        path = os.path.join(self.state, *parts)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        return path
+
+    def template(self, name):
+        return os.path.join(PLUGIN_ROOT, "templates", self.cfg["language"], name)
+
+    # Kind data
+    def header(self, kind):
+        k = self.kinds[kind]
+        return ["jira_reference", "report_date", "last_update", k["title_column"], "branch", k["level"]["column"],
+                "status", "awaiting_feedback", "platforms"]
+
+    def title_col(self, kind):
+        return self.kinds[kind]["title_column"]
+
+    def level(self, kind):
+        return self.kinds[kind]["level"]
+
+    def event(self, kind, name):
+        return self.kinds[kind]["events"].get(name)
+
+    def platforms(self):
+        return list(self.cfg["platforms"])
+
+    def close_reasons(self):
+        return self.kinds_all["close_reasons"]
+
+    def branch_ref(self, which):
+        b = self.cfg["branches"]
+        return "%s/%s" % (b["remote"], b[which]) if b.get("remote") else b[which]

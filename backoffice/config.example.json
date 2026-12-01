@@ -1,0 +1,28 @@
+{
+  "project": "El Pibe",
+  "language": "es",
+  "docs_root": "docs",
+  "state_dir": ".backoffice",
+  "tracker": {
+    "name": "Jira",
+    "key_regex": "^[A-Z][A-Z0-9]*-\\d+$",
+    "none": "no_jira"
+  },
+  "branches": {
+    "integration": "development",
+    "release": "master",
+    "remote": "origin"
+  },
+  "environments": {
+    "production": "PRO",
+    "development": "DEV"
+  },
+  "home_platform": "backend",
+  "platforms": {
+    "apps": ["android", "ios"],
+    "web": ["web"]
+  },
+  "sources": ["jira", "m365"],
+  "finish_after_hours": 48,
+  "stale_after_days": 7
+}

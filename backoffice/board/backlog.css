@@ -1,0 +1,213 @@
+/* Shared by docs/bugs/backlog.html and docs/proposals/backlog.html.
+   Light: Solarized (Ethan Schoonover). Dark: One Dark. */
+:root {
+  color-scheme: light;
+  --bg: #fdf6e3;
+  --surface: #eee8d5;
+  --card-base: #fdf6e3;
+  --text: #073642;
+  --muted: #657b83;
+  --border: #93a1a1;
+  --blue: #268bd2;
+  --on-accent: #fdf6e3;
+  --violet: #6c71c4;
+  --yellow: #b58900;
+  --red: #dc322f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #21252b;
+    --surface: #282c34;
+    --card-base: #2c313a;
+    --text: #abb2bf;
+    --muted: #828997;
+    --border: #3e4451;
+    --blue: #61afef;
+    --on-accent: #282c34;
+    --violet: #c678dd;
+    --yellow: #e5c07b;
+    --red: #e06c75;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #21252b;
+  --surface: #282c34;
+  --card-base: #2c313a;
+  --text: #abb2bf;
+  --muted: #828997;
+  --border: #3e4451;
+  --blue: #61afef;
+  --on-accent: #282c34;
+  --violet: #c678dd;
+  --yellow: #e5c07b;
+  --red: #e06c75;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+header {
+  padding-inline: max(24px, calc((100% - 1440px) / 2 + 24px));
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding-block: 20px 8px;
+}
+header .overview { font-size: 20px; }
+header h1 {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--blue);
+}
+header .actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+h1, h2 { margin: 0; }
+@media (max-width: 720px) {
+  header { grid-template-columns: 1fr; justify-items: start; }
+  header .actions { justify-content: flex-start; }
+}
+.tile {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  background: color-mix(in srgb, var(--blue) 8%, var(--card-base));
+  border: 0;
+  border-left: 3px solid var(--blue);
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+button.tile { cursor: pointer; }
+button.tile:hover { box-shadow: inset 0 0 0 2px var(--blue); }
+.switch { display: inline-flex; align-items: center; gap: 8px; }
+.switch .track { position: relative; width: 32px; height: 18px; border-radius: 999px; background: var(--border); transition: background 0.2s; }
+.switch .knob { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--card-base); transition: transform 0.2s; }
+.switch[aria-checked="true"] .track { background: var(--blue); }
+.switch[aria-checked="true"] .knob { transform: translateX(14px); }
+/* Same look as the column headers: inverted colors band. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 48px);
+  max-width: 1392px;
+  margin: 16px auto 0;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+}
+.filters input[type="search"], .filters .multi summary, .filters .check {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--surface) 35%, transparent);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.filters input[type="search"] { flex: 1 1 260px; max-width: 420px; background: var(--surface); color: var(--text); border-color: transparent; }
+.filters input[type="search"]:focus { outline: none; border-color: var(--blue); }
+.filters input::placeholder { color: inherit; opacity: 0.6; }
+/* Severity/priority: a multiselect dropdown built on <details>. */
+.filters .multi { position: relative; }
+.filters .multi summary { list-style: none; display: inline-flex; align-items: center; gap: 8px; text-transform: capitalize; }
+.filters .multi summary::-webkit-details-marker { display: none; }
+.filters .multi summary::after { content: "\25BE"; }
+.filters .multi[open] summary { border-color: var(--surface); }
+.filters .multi .menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 100%;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
+}
+.filters .multi label { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; text-transform: capitalize; cursor: pointer; }
+.filters .multi label:hover { background: color-mix(in srgb, var(--blue) 14%, transparent); }
+.filters .multi input { margin: 0; accent-color: var(--blue); }
+/* "Needs feedback" is an on/off button: the checkbox stays for keyboard use but is not drawn. */
+.filters summary, .filters .check { cursor: pointer; }
+.filters .check input { position: absolute; opacity: 0; pointer-events: none; }
+.filters .check:has(input:checked) { background: var(--surface); color: var(--text); border-color: var(--surface); }
+.filters .check:has(input:focus-visible) { border-color: var(--blue); }
+.filters .count { margin-left: auto; padding-inline: 4px; font-size: 15px; font-weight: 800; }
+.board, .cards { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.board:hover, .cards:hover { scrollbar-color: var(--border) transparent; }
+.pill {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(200px, 1fr);
+  gap: 16px;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 24px;
+  overflow-x: auto;
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 12px;
+  min-height: 200px;
+  max-height: calc(100vh - 190px);
+}
+.cards { overflow-y: auto; }
+.column h2 {
+  display: flex;
+  justify-content: space-between;
+  font-size: 16px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--surface);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.card {
+  display: block;
+  background: color-mix(in srgb, var(--blue) 8%, var(--card-base));
+  border-left: 3px solid var(--blue);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+.card:hover { box-shadow: inset 0 0 0 2px var(--blue); }
+.card .jira { font-size: 12px; font-weight: 600; color: var(--blue); }
+.card .created { margin-top: 2px; font-size: 10px; color: color-mix(in srgb, var(--blue) 55%, var(--text)); }
+.card .title { font-weight: 600; margin: 4px 0 8px; word-break: break-word; }
+.card .branch { font-size: 12px; font-style: italic; color: var(--muted); margin: -4px 0 8px; white-space: pre-line; word-break: break-word; }
+.card .dates { font-size: 11px; color: var(--muted); margin-top: 8px; }
+.card .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.card .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.card .pill { font-size: 11px; padding: 2px 10px; border: 1px solid transparent; text-transform: capitalize; }
+.card .pill.feedback { background: var(--text); color: var(--bg); font-size: 9px; padding: 2px 8px; text-transform: none; white-space: nowrap; }
+.pill.platform { background: transparent; border-color: var(--blue); color: var(--blue); text-transform: none; }
+.pill.critical { background: var(--red); border-color: color-mix(in srgb, var(--red) 65%, black); color: var(--on-accent); }
+.pill.high { background: var(--yellow); border-color: color-mix(in srgb, var(--yellow) 65%, black); color: var(--on-accent); }
+.pill.medium { background: var(--violet); border-color: color-mix(in srgb, var(--violet) 65%, black); color: var(--on-accent); }
+.pill.low { background: transparent; border-color: color-mix(in srgb, var(--border) 65%, black); color: var(--muted); }#fallback { padding: 24px; display: none; }

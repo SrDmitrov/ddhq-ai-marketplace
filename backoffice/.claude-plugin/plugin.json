@@ -1,0 +1,9 @@
+{
+  "name": "backoffice",
+  "version": "0.2.0",
+  "license": "GPL-3.0-only",
+  "description": "Keeps bug and proposal documentation and their backlogs up to date: a script applies backlog changes, background agents write the entry documents at the end of each turn.",
+  "author": {
+    "name": "Dominik Dimitrov"
+  }
+}

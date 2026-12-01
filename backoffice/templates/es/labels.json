@@ -1,0 +1,9 @@
+{
+  "close_reasons": {
+    "already-fixed": "ya corregido en otro cambio",
+    "not-reproducible": "no se puede reproducir",
+    "duplicate": "duplicado de otra entrada",
+    "wont-fix": "no se corregirá"
+  },
+  "no_note": "Sin nota."
+}

@@ -1,0 +1,84 @@
+{
+  "bugs": {
+    "title_column": "bug_title",
+    "level": {"column": "severity", "values": ["critical", "high", "medium", "low"], "optional": false},
+    "statuses": ["created", "diagnosis", "plan", "implementation", "merged", "deployed", "closed"],
+    "active": ["diagnosis", "plan", "implementation"],
+    "agent": "backoffice:backoffice-manager-bugs",
+    "handoff_skill": "backoffice:bug-handoff",
+    "board": {
+      "title": "Bugs",
+      "columns": [
+        {"label": "backlog", "statuses": ["created"]},
+        {"label": "diagnosis", "statuses": ["diagnosis"]},
+        {"label": "plan / implementation", "statuses": ["plan", "implementation"]},
+        {"label": "merged", "statuses": ["merged"]},
+        {"label": "deployed", "statuses": ["deployed"]},
+        {"label": "closed", "statuses": ["closed"]}
+      ]
+    },
+    "events": {
+      "new": {"type": "doc", "docs": ["description.md"], "fields": {"level": "required", "report_date": "optional", "refs": "optional"}, "model": "sonnet", "effort": "medium"},
+      "picked": {"type": "row", "from": ["created"], "status": "diagnosis"},
+      "diagnosis-done": {"type": "doc", "from": ["created", "diagnosis", "plan"], "status_from": {"created": "diagnosis"}, "docs": ["diagnosis.md"], "fields": {"level": "required"}, "model": "sonnet", "effort": "medium"},
+      "planning-started": {"type": "row", "from": ["created", "diagnosis"], "status": "plan"},
+      "plan-approved": {"type": "doc", "from": ["created", "diagnosis", "plan"], "status": "plan", "docs": ["plan.md"], "fields": {"platforms": "optional", "branch": "optional"}, "model": "sonnet", "effort": "medium"},
+      "implementation-started": {"type": "row", "from": ["diagnosis", "plan"], "status": "implementation", "fields": {"branch": "required"}},
+      "plan-changed": {"type": "doc", "from": ["plan", "implementation", "merged"], "docs": [], "fields": {"platforms": "optional"}, "model": "sonnet", "effort": "medium"},
+      "feedback-opened": {"type": "row", "from": ["plan", "implementation", "merged"], "set": {"awaiting_feedback": "yes"}},
+      "feedback-settled": {"type": "row", "from": ["plan", "implementation", "merged"], "set": {"awaiting_feedback": "no"}},
+      "implemented": {"type": "doc", "from": ["implementation"], "docs": ["solution_report.md"], "model": "sonnet", "effort": "medium"},
+      "merged": {"type": "row", "from": ["implementation"], "status": "merged"},
+      "reopened": {"type": "row", "from": ["merged"], "status": "implementation", "set": {"awaiting_feedback": "yes"}},
+      "deployed": {"type": "row", "from": ["merged"], "status": "deployed"},
+      "closed": {"type": "row", "from": ["created", "diagnosis", "plan"], "status": "closed", "fields": {"reason": "required", "note": "optional", "level": "optional"}},
+      "rename": {"type": "row", "fields": {"refs": "required"}},
+      "reclassify": {"type": "row", "from": ["created", "diagnosis", "plan", "implementation", "merged"], "fields": {"to": "required", "level": "optional"}},
+      "amend": {"type": "doc", "docs": [], "fields": {"docs": "required"}, "model": "sonnet", "effort": "medium"},
+      "sync": {"type": "sync"}
+    }
+  },
+  "proposals": {
+    "title_column": "proposal_title",
+    "level": {"column": "priority", "values": ["high", "medium", "low"], "optional": true},
+    "statuses": ["created", "analysis", "implementation", "merged", "deployed", "closed"],
+    "active": ["analysis", "implementation"],
+    "agent": "backoffice:backoffice-manager-proposals",
+    "handoff_skill": "backoffice:proposal-handoff",
+    "board": {
+      "title": "Proposals",
+      "columns": [
+        {"label": "backlog", "statuses": ["created"]},
+        {"label": "analysis", "statuses": ["analysis"]},
+        {"label": "implementation", "statuses": ["implementation"]},
+        {"label": "merged", "statuses": ["merged"]},
+        {"label": "deployed", "statuses": ["deployed"]},
+        {"label": "closed", "statuses": ["closed"]}
+      ]
+    },
+    "events": {
+      "new": {"type": "doc", "docs": ["description.md"], "fields": {"level": "optional", "report_date": "optional", "refs": "optional"}, "model": "sonnet", "effort": "medium"},
+      "picked": {"type": "row", "from": ["created"], "status": "analysis"},
+      "analysis-done": {"type": "doc", "from": ["created", "analysis"], "status_from": {"created": "analysis"}, "docs": ["analysis.md"], "fields": {"level": "required_if_empty"}, "model": "sonnet", "effort": "medium"},
+      "plan-approved": {"type": "doc", "from": ["created", "analysis"], "status": "analysis", "docs": ["plan.md"], "fields": {"platforms": "optional", "branch": "optional"}, "model": "sonnet", "effort": "medium"},
+      "implementation-started": {"type": "row", "from": ["analysis"], "status": "implementation", "fields": {"branch": "required"}},
+      "plan-changed": {"type": "doc", "from": ["analysis", "implementation", "merged"], "docs": [], "fields": {"platforms": "optional"}, "model": "sonnet", "effort": "medium"},
+      "feedback-opened": {"type": "row", "from": ["analysis", "implementation", "merged"], "set": {"awaiting_feedback": "yes"}},
+      "feedback-settled": {"type": "row", "from": ["analysis", "implementation", "merged"], "set": {"awaiting_feedback": "no"}},
+      "implemented": {"type": "doc", "from": ["implementation"], "docs": ["implementation_report.md"], "model": "sonnet", "effort": "medium"},
+      "merged": {"type": "row", "from": ["implementation"], "status": "merged"},
+      "reopened": {"type": "row", "from": ["merged"], "status": "implementation", "set": {"awaiting_feedback": "yes"}},
+      "deployed": {"type": "row", "from": ["merged"], "status": "deployed"},
+      "closed": {"type": "row", "from": ["created", "analysis"], "status": "closed", "fields": {"reason": "required", "note": "optional", "level": "optional"}},
+      "rename": {"type": "row", "fields": {"refs": "required"}},
+      "reclassify": {"type": "row", "from": ["created", "analysis", "implementation", "merged"], "fields": {"to": "required", "level": "optional"}},
+      "amend": {"type": "doc", "docs": [], "fields": {"docs": "required"}, "model": "sonnet", "effort": "medium"},
+      "sync": {"type": "sync"}
+    }
+  },
+  "close_reasons": ["already-fixed", "not-reproducible", "duplicate", "wont-fix"],
+  "reclassify_status": {
+    "bugs->proposals": {"created": "created", "diagnosis": "analysis", "plan": "analysis", "implementation": "implementation", "merged": "merged"},
+    "proposals->bugs": {"created": "created", "analysis": "diagnosis", "implementation": "implementation", "merged": "merged"}
+  }
+}
