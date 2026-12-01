@@ -22,4 +22,5 @@ When a change or update to a plugin is finished:
 
    Bump only once per plugin per session: further changes to the same plugin in the same session reuse that bump (raise its level if a later change warrants it). Exception: if the bump has been pushed and the session continues, the next change gets a new bump.
 2. **Stage the change** with `git add` (only the files touched by the change, including the bumped `plugin.json`).
-3. **Ask for confirmation** before running `git commit` or `git push`. Never commit or push without explicit approval.
+3. **Ask for confirmation** before running `git commit`. Never commit without explicit approval.
+4. **Push** after an approved commit with `git push`. No separate confirmation is needed for push in this repo; force pushes stay forbidden.
