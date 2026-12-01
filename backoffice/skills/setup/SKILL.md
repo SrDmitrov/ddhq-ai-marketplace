@@ -41,8 +41,8 @@ EOF
 ```
 
 It checks the input and the existing files before writing anything, then:
-- writes `.claude/backoffice.json`;
-- creates `<docs_root>/<folder>/backlog.csv` and `backlog.html` per kind (an existing backlog is kept, its board regenerated and validated);
+- writes `.claude/backoffice.json`, with `board_port`: a random free port in 8701-8799 the first time, then kept for good (leave it out of the input, or pass the existing value);
+- creates `<docs_root>/<folder>/backlog.csv` per kind (an existing backlog is kept and validated);
 - adds the state folder, and `settings.local.json` unless git already ignores it, to `.git/info/exclude`;
 - in `.claude/settings.local.json`: `Edit` on both kind folders, the read tools of the chosen sources, and the docs root and state folder in `additionalDirectories` (worktree sessions use the main checkout's tree). Rules from a previous configuration that no longer apply are removed.
 
@@ -58,4 +58,5 @@ Relay the apply output in a few lines. Then:
 - `warning` lines: a previous folder still holds files; the user decides where they go.
 - `.claude/backoffice.json` is project configuration: suggest committing it. `settings.local.json` and the state folder stay personal.
 - `/status` shows the local settings are loaded; no restart is needed.
+- The live board runs at the URL on the `written` line while a session is open in the project; the user can bookmark it.
 - From now on: report or pick a bug or feature in plain words; the session records it and background agents write the documents at the end of each turn.

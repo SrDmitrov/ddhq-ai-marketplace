@@ -13,9 +13,9 @@
         {"label": "diagnosis", "statuses": ["diagnosis"]},
         {"label": "plan / implementation", "statuses": ["plan", "implementation"]},
         {"label": "merged", "statuses": ["merged"]},
-        {"label": "deployed", "statuses": ["deployed"]},
-        {"label": "closed", "statuses": ["closed"]}
-      ]
+        {"label": "deployed", "statuses": ["deployed"]}
+      ],
+      "hidden": ["closed"]
     },
     "events": {
       "new": {"type": "doc", "docs": ["description.md"], "fields": {"level": "required", "report_date": "optional", "refs": "optional"}, "model": "sonnet", "effort": "medium"},
@@ -52,9 +52,9 @@
         {"label": "analysis", "statuses": ["analysis"]},
         {"label": "implementation", "statuses": ["implementation"]},
         {"label": "merged", "statuses": ["merged"]},
-        {"label": "deployed", "statuses": ["deployed"]},
-        {"label": "closed", "statuses": ["closed"]}
-      ]
+        {"label": "deployed", "statuses": ["deployed"]}
+      ],
+      "hidden": ["closed"]
     },
     "events": {
       "new": {"type": "doc", "docs": ["description.md"], "fields": {"level": "optional", "report_date": "optional", "refs": "optional"}, "model": "sonnet", "effort": "medium"},

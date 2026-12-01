@@ -86,8 +86,6 @@ def write(project, kind, rows):
         writer.writerow([row[col] for col in header])
     os.makedirs(project.root(kind), exist_ok=True)
     write_atomic(csv_path(project, kind), "".join(lines))
-    import board
-    board.write(project, kind, clean)
 
 
 def split_refs(project, value):

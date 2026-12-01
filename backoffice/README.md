@@ -8,7 +8,7 @@ Bugs and proposals are two separate harnesses (agents, skills, templates). They 
 
 ```
 main session ──bug-handoff / proposal-handoff skill──> bm.py submit (packet on stdin)
-                                                          │  row events: backlog.csv + backlog.html, done
+                                                          │  row events: backlog.csv, done
                                                           │  document events: row part now, item queued
 PostToolUse stamp ── adds session + transcript to the item (never through the model)
 Stop dispatch ────── end of turn: "spawn these agents" (one per entry)
@@ -18,7 +18,7 @@ SubagentStop gate ── checks report + documents; commits checkpoint, last_upd
 
 | Actor | Writes |
 |---|---|
-| `bm.py` | `backlog.csv`, `backlog.html`, entry folders, `closure.md`, `.backoffice.json`, `_finished/` moves, the queue |
+| `bm.py` | `backlog.csv`, entry folders, `closure.md`, `.backoffice.json`, `_finished/` moves, the queue |
 | BM agents | the documents of their entry, nothing else |
 | Main session | nothing under the docs roots (`backlog.*` denied, entry documents ask) |
 
@@ -35,7 +35,7 @@ Transitions, required fields and board columns live in [kinds.json](kinds.json).
 1. Install the plugin from the `ddhq-mkpl` marketplace. Until a project has `.claude/backoffice.json`, every hook exits silently.
 2. In the project, run `/backoffice:setup` once. It detects what git can tell (main checkout, branches, tracker keys in branch names, existing backlogs), asks for the rest (platforms, sources, tracker), then:
    - writes `.claude/backoffice.json` (commit it: it is project configuration);
-   - creates `<docs_root>/bugs/` and `<docs_root>/features/` with empty `backlog.csv` and `backlog.html`, or regenerates and validates an existing backlog;
+   - creates `<docs_root>/bugs/` and `<docs_root>/features/` with an empty `backlog.csv`, or validates an existing backlog;
    - adds the state folder (`.backoffice/`: queue, locks, logs with full session transcripts) and `.claude/settings.local.json` to `.git/info/exclude`;
    - merges into `.claude/settings.local.json` what background agents cannot ask for: `Edit` on both kind folders, the read tools of the enabled sources, and the docs root and state folder in `additionalDirectories`.
 
@@ -52,10 +52,20 @@ bm.py submit                      packet on stdin (main session, through the han
 bm.py sync [--kind K] [--quiet]   dates from files, merged on git evidence, _finished/ moves, attention lines
 bm.py validate [--kind K] [--entry SLUG]
 setup.py detect | apply           project setup (through /backoffice:setup)
-bm.py board [--kind K]
 bm.py packet|digest|images|evidence|next-annex ...   BM agents only
 bm_report.py <run folder> | --all   monitoring report
 ```
+
+## Board
+
+While a Claude Code session is open in the project, the plugin's MCP server (`board`, [scripts/board_server.py](scripts/board_server.py)) serves a live board at `http://127.0.0.1:<port>/`. Ask Claude for the board, or call the `board_url` tool, to get the address. Each project has its own port, `board_port` in `.claude/backoffice.json`: setup picks a random free one in 8701-8799 the first time and keeps it on every later run, so the URL can be bookmarked and several projects can run their boards side by side.
+
+- One page with a tab per kind; bugs use a red accent and proposals a blue one. The same filters apply to both tabs.
+- Columns come from each kind's `board.columns` in [kinds.json](kinds.json). Rows whose status is in `board.hidden` (`closed` by default) are left off the board and out of the counts.
+- It polls for changes every 2 seconds, so rows and documents update without a reload.
+- Clicking a card opens the entry in a modal that lists its files. Markdown documents are rendered, images are shown, and logs appear as text. Back returns to the list, and Esc or a click outside closes the modal. The URL hash holds the view, so the browser's back button works too.
+- It is read-only. It listens on 127.0.0.1 and accepts only `127.0.0.1` or `localhost` as the Host. It serves only files inside entry folders.
+- Several sessions of one project share the port. If the serving session ends, another open session takes over within 5 seconds. With no session open, nothing is served.
 
 ## Worktrees
 
@@ -73,9 +83,10 @@ config.example.json     project configuration template
 agents/                 backoffice-manager-bugs, backoffice-manager-proposals
 skills/                 setup, backoffice-format (shared), bug-*/proposal-* handoff and file skills with templates
 hooks/                  hooks.json and the hook scripts
-scripts/                bm.py and its modules, setup.py, bm_report.py
+scripts/                bm.py and its modules, setup.py, bm_report.py, board_server.py (MCP + HTTP)
+.mcp.json               starts board_server.py with each session
 templates/<lang>/       closure.md and labels written by bm.py
-board/                  backlog.html template, CSS and scripts inlined into each board
+board/                  live board page (HTML, CSS, scripts, Markdown renderer), served by board_server.py
 docs/                   POC analysis, peer reviews, v1 plan, backlog
 ```
 

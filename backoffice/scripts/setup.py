@@ -3,7 +3,8 @@
 
   setup.py detect   print the proposed configuration as JSON, from git and an existing config or docs tree
   setup.py apply    read the final configuration (JSON) on stdin, then:
-                    write .claude/backoffice.json, create the kind folders and empty backlogs (or regenerate the
+                    write .claude/backoffice.json (with the board port: kept once assigned, otherwise a random
+                    free one in 8701-8799), create the kind folders and empty backlogs (or regenerate the
                     boards and validate an existing backlog), git-exclude the state folder and settings.local.json,
                     and merge the background agents' permissions into .claude/settings.local.json
 
@@ -16,13 +17,14 @@ import collections
 import csv
 import json
 import os
+import random
 import re
+import socket
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import backlog  # noqa: E402
-import board  # noqa: E402
 import check_backlog  # noqa: E402
 from config import CONFIG_NAME, DEFAULTS, PLUGIN_ROOT, ConfigError, Project, _git, _merge, main_checkout  # noqa: E402
 
@@ -37,6 +39,7 @@ INTEGRATION = ("development", "develop", "dev")
 RELEASE = ("master", "main", "production")
 PROPOSAL_FOLDERS = ("features", "proposals")
 SETTINGS_NAME = os.path.join(".claude", "settings.local.json")
+BOARD_PORTS = range(8701, 8800)
 
 
 class Refused(Exception):
@@ -123,6 +126,24 @@ def detect(cwd):
 
 
 # ---------- apply ----------
+
+def _listening(port):
+    with socket.socket() as s:
+        s.settimeout(0.3)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def _board_port(cfg, old):
+    """The project's board port: the configured one, else the previous configuration's, else a random free one in
+    BOARD_PORTS. Assigned once, so the board URL of a project never changes."""
+    for value in (cfg.get("board_port"), old.get("board_port")):
+        if value:
+            if not isinstance(value, int) or isinstance(value, bool) or not 1024 <= value <= 65535:
+                raise Refused("board_port must be a port number between 1024 and 65535")
+            return value
+    free = [p for p in BOARD_PORTS if not _listening(p)]
+    return random.choice(free or list(BOARD_PORTS))
+
 
 def _check(cfg):
     folders = cfg.get("folders")
@@ -219,7 +240,9 @@ def apply(cwd, text):
     spath = os.path.join(checkout, SETTINGS_NAME)
     # Read and check everything before the first write.
     previous = None
-    if _load_json(path, "backoffice configuration"):
+    old = _load_json(path, "backoffice configuration")
+    cfg["board_port"] = _board_port(cfg, old)
+    if old:
         try:
             previous = Project(start=checkout)
         except (ConfigError, ValueError, re.error):
@@ -229,18 +252,17 @@ def apply(cwd, text):
     lines = []
     os.makedirs(os.path.dirname(path), exist_ok=True)
     backlog.write_atomic(path, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
-    lines.append("%s written" % CONFIG_NAME)
+    lines.append("%s written; board at http://127.0.0.1:%d/" % (CONFIG_NAME, cfg["board_port"]))
     project = Project(start=checkout)
     for kind in project.kinds:
         rel = os.path.relpath(project.root(kind), checkout)
         with backlog.locked(project, [kind]):
             if os.path.isfile(backlog.csv_path(project, kind)):
                 rows = backlog.read(project, kind)[1]
-                board.write(project, kind, rows)
-                lines.append("%s: existing backlog, %d rows, board regenerated" % (rel, len(rows)))
+                lines.append("%s: existing backlog, %d rows" % (rel, len(rows)))
             else:
                 backlog.write(project, kind, [])
-                lines.append("%s: backlog.csv and backlog.html created" % rel)
+                lines.append("%s: backlog.csv created" % rel)
         lines += ["  needs fixing: %s" % e for e in check_backlog.check(project, kind)]
         old = previous.root(kind) if previous else None
         if old and old != project.root(kind) and os.path.isdir(old) and os.listdir(old):

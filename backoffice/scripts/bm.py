@@ -22,7 +22,6 @@ from datetime import date, datetime, timedelta
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import backlog  # noqa: E402
 import bmqueue  # noqa: E402
-import board  # noqa: E402
 import check_backlog  # noqa: E402
 import transcript  # noqa: E402
 from config import CHECKPOINT, CLOSURE, FINISHED, ConfigError, Project  # noqa: E402
@@ -670,7 +669,6 @@ def main(argv=None):
     p_sync = sub.add_parser("sync", help="refresh dates, merges and _finished/ moves")
     p_sync.add_argument("--kind", default="all")
     p_sync.add_argument("--quiet", action="store_true", help="dates and moves only, no output")
-    sub.add_parser("board", help="regenerate backlog.html from backlog.csv").add_argument("--kind", default="all")
     p_val = sub.add_parser("validate", help="validate backlog.csv and entry folders")
     p_val.add_argument("--kind", default="all")
     p_val.add_argument("--entry", help="limit to one entry title (slug)")
@@ -692,12 +690,6 @@ def main(argv=None):
             lines = cmd_evidence(project, args.item, args.src, args.name, args.replace)
         elif args.cmd == "next-annex":
             lines = cmd_next_annex(project, args.item, args.platform)
-        elif args.cmd == "board":
-            lines = []
-            for kind in kinds:
-                with backlog.locked(project, [kind]):
-                    board.write(project, kind, backlog.read(project, kind)[1])
-                lines.append("%s/backlog.html written" % kind)
         elif args.cmd == "sync":
             lines = sync(project, kinds, quiet=args.quiet)
             if args.quiet:

@@ -91,7 +91,7 @@ backoffice/
 
 Project name, `language` (`es` only in v1), docs root (relative to the main checkout), tracker (name, key regex, placeholder `no_jira`), branches (integration, release, remote), environments (production, development), platforms (CSV value → plan file names, e.g. `apps` → `android`, `ios`), external sources enabled, log root. Statuses, events and levels stay in the plugin's `kinds.json`: they are the procedure, not project data.
 
-The docs root resolves to the main checkout (`git rev-parse --git-common-dir`), so worktree sessions find it. Claude Code's worktree isolation may still refuse Write outside the worktree; v1 documents adding the docs path to `permissions.additionalDirectories` and verifies it in phase 6.
+The docs root resolves to the main checkout (`git rev-parse --git-common-dir`), so worktree sessions find it. Claude Code's worktree isolation may still refuse Write outside the worktree; v1 documents adding the docs path to `permissions.additionalDirectories` (done by `/backoffice:setup`); the first live run verifies it.
 
 ## Guards
 
@@ -101,9 +101,9 @@ The docs root resolves to the main checkout (`git rev-parse --git-common-dir`), 
 
 ## Phases
 
-Status (2026-12-01): phases 1 to 5 done. Proof scripts ran on temp copies of el-pibe's docs: every row event and refusal, an 8-way parallel submit (no lost rows), submit → stamp → dispatch → guard → packet/digest/images/evidence → gate commit, nudges, monitor and report; `claude plugin validate` passes. Phase 6 is open.
+Status (2026-12-01): phases 1 to 5 done. Proof scripts ran on temp copies of el-pibe's docs: every row event and refusal, an 8-way parallel submit (no lost rows), submit → stamp → dispatch → guard → packet/digest/images/evidence → gate commit, nudges, monitor and report; `claude plugin validate` passes. Phase 6 (2026-12-01): el-pibe-back cleaned up, without installing the plugin.
 
-To verify live in phase 6 (not checkable offline): plugin agents accept `skills:` with the namespaced `backoffice:backoffice-format`; `background: true` holds for plugin agents; the Jira and M365 tool names match the user's connectors; the BM handback tool name contains "handback".
+Still open, to verify in the first live run on a project (not checkable offline): plugin agents accept `skills:` with the namespaced `backoffice:backoffice-format`; `background: true` holds for plugin agents; the Jira and M365 tool names match the user's connectors; the BM handback tool name contains "handback".
 
 | # | Content | Proof |
 |---|---|---|
@@ -113,7 +113,7 @@ To verify live in phase 6 (not checkable offline): plugin agents accept `skills:
 | 4 | Board generator with a `closed` column; monitoring (`bmlog`, `monitor`, `bm_report`) reading the handback; `entry_mention`, `plan_approved` (status-aware, delivered at Stop) | board rendered from el-pibe's CSVs; report run on one archived session |
 | 5 | README, config example, version 0.2.0, marketplace description | — |
 | 5b | `/backoffice:setup` (`setup.py detect|apply`): config, kind folders (`bugs`, `features` by default), git excludes, `settings.local.json` grants; the guard allows exact `bm.py` calls; BM work folder moved under the state folder (0.3.0) | temp repos: fresh, re-run, folder and source change, malformed settings, el-pibe config without `folders`; guard cases |
-| 6 | el-pibe-back (needs `/add-dir`): move the in-repo harness to `.claude/.old/`, clean `settings.json` and `CLAUDE.md`, write `.claude/backoffice.json`, migrate the `closed` row and EPSE-199, install the plugin, run `/backoffice:setup` (keeps `proposals` as the folder), one live run | live session |
+| 6 | el-pibe-back cleanup: the in-repo harness (agents, hooks, skills, scripts) and its `logs/backoffice/` runs moved to `.claude/.old/harness-2026-12-01/`; harness hooks and permissions removed from `settings.json`; agent-ownership lines removed from `CLAUDE.md`, the docs READMEs and `knowledge-base-updater`. The plugin is not installed there; el-pibe-android is untouched | harness files absent outside `.old`; no `backoffice` reference left |
 
 ## Out of v1
 

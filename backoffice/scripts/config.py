@@ -26,6 +26,7 @@ DEFAULTS = {
     "sources": [],
     "finish_after_hours": 48,
     "stale_after_days": 7,
+    "board_port": 0,
 }
 
 

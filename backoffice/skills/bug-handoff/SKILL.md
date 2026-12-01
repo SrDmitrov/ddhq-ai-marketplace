@@ -5,7 +5,7 @@ description: Record a bug event in the backoffice (the bugs folder and its backl
 
 # Bug handoff
 
-You report what happened. `bm.py` applies the backlog row at once; for document events, a background agent writes the documents when your turn ends. Never edit entry files, `backlog.csv` or `backlog.html` yourself.
+You report what happened. `bm.py` applies the backlog row at once; for document events, a background agent writes the documents when your turn ends. Never edit entry files or `backlog.csv` yourself.
 
 ## Submit
 

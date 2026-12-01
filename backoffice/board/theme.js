@@ -1,4 +1,4 @@
-// Shared light/dark switch for the backlog boards. Loaded in <head> so the saved theme applies before paint.
+// Light/dark switch for the backlog board. Loaded in <head> so the saved theme applies before paint.
 (() => {
   const root = document.documentElement;
   const KEY = "backlog-theme";
