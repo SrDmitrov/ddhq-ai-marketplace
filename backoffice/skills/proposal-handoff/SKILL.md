@@ -1,6 +1,6 @@
 ---
 name: proposal-handoff
-description: Record a proposal (feature or change request) event in the backoffice (docs/proposals and its backlog). Use when a proposal is requested, picked, analysed, its plan is approved or changed, its branch is created, feedback with another platform opens or settles, it is implemented, merged, reopened or deployed, it is dropped without a code change, it gets a tracker reference, it turns out to be a bug, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
+description: Record a proposal (feature or change request) event in the backoffice (the proposals folder, `features` by default, and its backlog). Use when a proposal is requested, picked, analysed, its plan is approved or changed, its branch is created, feedback with another platform opens or settles, it is implemented, merged, reopened or deployed, it is dropped without a code change, it gets a tracker reference, it turns out to be a bug, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
 ---
 
 # Proposal handoff

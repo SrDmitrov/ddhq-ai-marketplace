@@ -17,7 +17,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from datetime import date, datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -523,8 +522,9 @@ def _window(project, group, folder):
     return path, since
 
 
-def _workdir(ids):
-    path = os.path.join(tempfile.gettempdir(), "bm-%s" % ids[0])
+def _workdir(project, ids):
+    """Per-item scratch folder for digests and images, inside the git-excluded state folder."""
+    path = os.path.join(project.state, "work", "bm-%s" % ids[0])
     os.makedirs(path, exist_ok=True)
     return path
 
@@ -571,7 +571,7 @@ def cmd_digest(project, ids):
     if not path:
         raise Refused("no transcript recorded for these items; work from the facts and sources only")
     text, last_ts, omitted = transcript.digest(path, since=since)
-    target = os.path.join(_workdir(ids), "digest.md")
+    target = os.path.join(_workdir(project, ids), "digest.md")
     with open(target, "w", encoding="utf-8") as fh:
         fh.write(text)
 
@@ -589,7 +589,7 @@ def cmd_images(project, ids, wanted):
     path, since = _window(project, group, _folder(project, group[0]))
     if not path:
         raise Refused("no transcript recorded for these items")
-    found = transcript.images(path, os.path.join(_workdir(ids), "imgs"), since=since, wanted=wanted)
+    found = transcript.images(path, os.path.join(_workdir(project, ids), "imgs"), since=since, wanted=wanted)
     return ["%d\t%s\t%s\t%d" % f for f in found] or ["no pasted images in the window"]
 
 

@@ -25,7 +25,7 @@ Conventions shared by both backoffice-manager agents. The kind-specific procedur
 |---|---|
 | `packet <ids>` | First call. Starts the items; prints the entry folder, row, existing files, events and their fields. |
 | `digest <ids>` | Writes the session digest from the entry's checkpoint on and prints its path. Read the whole file. |
-| `images <ids> [--only 3,4]` | Extracts pasted images to a temp folder; prints `N<TAB>path<TAB>timestamp<TAB>bytes`. |
+| `images <ids> [--only 3,4]` | Extracts pasted images to the item's work folder; prints `N<TAB>path<TAB>timestamp<TAB>bytes`. |
 | `evidence <id> <path> [<name>]` | Copies a file (an extracted image, a log) into `evidences/`; prints the relative path to link. |
 | `next-annex <id> <main\|platform>` | Prints the next free annex file name. |
 | `validate --entry <slug>` | Read-only check of the entry's row and folder. |

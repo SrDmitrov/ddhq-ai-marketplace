@@ -32,20 +32,16 @@ Transitions, required fields and board columns live in [kinds.json](kinds.json).
 
 ## Setup in a project
 
-1. Install the plugin from the `ddhq-mkpl` marketplace.
-2. Copy [config.example.json](config.example.json) to `<repo>/.claude/backoffice.json` and adapt it: project name, docs root, tracker regex and placeholder, integration and release branches, platforms (CSV value → plan file names), enabled sources.
-3. Keep the state folder out of git: add `/.backoffice/` (or your `state_dir`) to `.gitignore` or `.git/info/exclude`. It holds the queue, locks and monitoring logs, which include full session transcripts.
-4. Allow what background agents cannot ask for, in `.claude/settings.json`:
-   ```json
-   "permissions": {"allow": [
-     "Bash(python3 *bm.py *)",
-     "Write(docs/bugs/**)", "Edit(docs/bugs/**)", "Write(docs/proposals/**)", "Edit(docs/proposals/**)",
-     "mcp__claude_ai_Atlassian_MCP__getAccessibleAtlassianResources", "mcp__claude_ai_Atlassian_MCP__getJiraIssue",
-     "mcp__claude_ai_Microsoft_365__outlook_email_search", "mcp__claude_ai_Microsoft_365__read_resource"
-   ]}
-   ```
-   The hooks keep each actor in its lane on top of these rules.
-5. Existing backlog: `python3 <plugin>/scripts/bm.py validate` lists what does not match; `bm.py board` regenerates both boards.
+1. Install the plugin from the `ddhq-mkpl` marketplace. Until a project has `.claude/backoffice.json`, every hook exits silently.
+2. In the project, run `/backoffice:setup` once. It detects what git can tell (main checkout, branches, tracker keys in branch names, existing backlogs), asks for the rest (platforms, sources, tracker), then:
+   - writes `.claude/backoffice.json` (commit it: it is project configuration);
+   - creates `<docs_root>/bugs/` and `<docs_root>/features/` with empty `backlog.csv` and `backlog.html`, or regenerates and validates an existing backlog;
+   - adds the state folder (`.backoffice/`: queue, locks, logs with full session transcripts) and `.claude/settings.local.json` to `.git/info/exclude`;
+   - merges into `.claude/settings.local.json` what background agents cannot ask for: `Edit` on both kind folders, the read tools of the enabled sources, and the docs root and state folder in `additionalDirectories`.
+
+Run it again to change the configuration; rules the previous configuration produced and no longer needs are removed. `bm.py` calls need no permission rule: the guard hook allows its exact commands and nothing else.
+
+Folders: `folders` in the config names each kind's folder (`bugs` and `features` for new projects). A config without `folders` keeps the kind names (`bugs`, `proposals`).
 
 Requirements: Python 3.8+ as `python3`, git. Standard library only.
 
@@ -55,6 +51,7 @@ Requirements: Python 3.8+ as `python3`, git. Standard library only.
 bm.py submit                      packet on stdin (main session, through the handoff skills)
 bm.py sync [--kind K] [--quiet]   dates from files, merged on git evidence, _finished/ moves, attention lines
 bm.py validate [--kind K] [--entry SLUG]
+setup.py detect | apply           project setup (through /backoffice:setup)
 bm.py board [--kind K]
 bm.py packet|digest|images|evidence|next-annex ...   BM agents only
 bm_report.py <run folder> | --all   monitoring report
@@ -62,7 +59,7 @@ bm_report.py <run folder> | --all   monitoring report
 
 ## Worktrees
 
-The docs root resolves to the main checkout, so worktree sessions use the same tree and the same locks. Claude Code's worktree isolation may still refuse a BM's Write outside the worktree; add the main checkout's docs path to `permissions.additionalDirectories` if it does.
+The docs root resolves to the main checkout, so worktree sessions use the same tree and the same locks. Setup adds the main checkout's docs root and state folder to `additionalDirectories`, so worktree sessions may write there. Run setup itself from the main checkout when the sandbox is on.
 
 ## Monitoring
 
@@ -74,9 +71,9 @@ Hooks append to `<state_dir>/logs/<date>_<session>/events.jsonl` and archive BM 
 kinds.json              per kind: statuses, events, fields, board columns, agent, handoff skill
 config.example.json     project configuration template
 agents/                 backoffice-manager-bugs, backoffice-manager-proposals
-skills/                 backoffice-format (shared), bug-*/proposal-* handoff and file skills with templates
+skills/                 setup, backoffice-format (shared), bug-*/proposal-* handoff and file skills with templates
 hooks/                  hooks.json and the hook scripts
-scripts/                bm.py and its modules, bm_report.py
+scripts/                bm.py and its modules, setup.py, bm_report.py
 templates/<lang>/       closure.md and labels written by bm.py
 board/                  backlog.html template, CSS and scripts inlined into each board
 docs/                   POC analysis, peer reviews, v1 plan, backlog

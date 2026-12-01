@@ -1,6 +1,6 @@
 ---
 name: bug-handoff
-description: Record a bug event in the backoffice (docs/bugs and its backlog). Use when a bug is reported, picked, diagnosed, its planning starts, its plan is approved or changed, its fix branch is created, feedback with another platform opens or settles, it is implemented, merged, reopened or deployed, it ends without a code change, it gets a tracker reference, it turns out to be a proposal, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
+description: Record a bug event in the backoffice (the bugs folder and its backlog). Use when a bug is reported, picked, diagnosed, its planning starts, its plan is approved or changed, its fix branch is created, feedback with another platform opens or settles, it is implemented, merged, reopened or deployed, it ends without a code change, it gets a tracker reference, it turns out to be a proposal, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
 ---
 
 # Bug handoff

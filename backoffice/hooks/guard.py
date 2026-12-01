@@ -4,6 +4,8 @@
   Bash only for the BM subcommands of bm.py. Fails closed.
 - Main session and other agents: backlog.csv and backlog.html are written by bm.py only (deny); entry documents
   belong to the BM (ask). Fails open.
+- Exact bm.py calls (BM subcommands for agents; submit with a quoted heredoc, sync, validate, board for the main
+  session) are allowed here, so projects need no Bash permission rule for them.
 """
 import os
 import re
@@ -16,9 +18,10 @@ import bmlog
 import bmqueue
 from config import CHECKPOINT, CLOSURE
 
-BM_BASH = re.compile(r"^\s*(?:/usr/bin/)?python3?\s+[\"']?%s/scripts/bm\.py[\"']?\s+"
-                     r"(packet|digest|images|evidence|next-annex|validate)\b([^;&|<>`$()\n]*)$"
-                     % re.escape(PLUGIN_ROOT))
+BM_PY = r"^\s*(?:/usr/bin/)?python3?\s+[\"']?%s/scripts/bm\.py[\"']?\s+" % re.escape(PLUGIN_ROOT)
+BM_BASH = re.compile(BM_PY + r"(packet|digest|images|evidence|next-annex|validate)\b([^;&|<>`$()\n]*)$")
+MAIN_BASH = re.compile(BM_PY + r"(sync|validate|board)\b[^;&|<>`$()\n]*$")
+SUBMIT = re.compile(BM_PY + r"submit\s+<<\s*'([A-Za-z_]+)'\s*$")
 CSV_WRITE = re.compile(r">|\bsed\s+-i|\btee\b|\bmv\b|\bcp\b|\brm\b|\bperl\s+-i")
 
 
@@ -51,7 +54,7 @@ def bm_rules(event, kind, project):
                     if item["id"] in ids:
                         item["agent_id"] = agent_id
             bmqueue.update(project, bind)
-        return None
+        return pre_tool("allow", "backoffice-manager command")
     path = _real(project, inp.get("file_path") or "")
     folders = []
     for item in bmqueue.load(project):
@@ -69,12 +72,24 @@ def bm_rules(event, kind, project):
     return pre_tool("deny", "This agent may write only inside %s." % ", ".join(folders))
 
 
+def _main_command(command):
+    """True for a plain bm.py sync/validate/board, or a submit whose quoted heredoc is the whole rest of the call."""
+    if MAIN_BASH.match(command):
+        return True
+    lines = command.rstrip().split("\n")
+    found = SUBMIT.match(lines[0])
+    return bool(found and len(lines) > 1 and lines[-1].strip() == found.group(1)
+                and all(line.strip() != found.group(1) for line in lines[1:-1]))
+
+
 def main_rules(event, project):
     if project is None:
         return None
     tool, inp = event.get("tool_name"), event.get("tool_input") or {}
     if tool == "Bash":
         command = inp.get("command") or ""
+        if _main_command(command):
+            return pre_tool("allow", "backoffice bm.py command")
         if "backlog.csv" in command and "bm.py" not in command and CSV_WRITE.search(command):
             return pre_tool("deny", "backlog.csv is written only by bm.py: submit the event with the "
                                     "backoffice bug-handoff or proposal-handoff skill.")
@@ -109,7 +124,7 @@ def main():
         except Exception:
             decision = None
     if decision:
-        if project:
+        if project and decision["hookSpecificOutput"]["permissionDecision"] != "allow":
             out = decision["hookSpecificOutput"]
             bmlog.log(project, event, "guard." + out["permissionDecision"], tool=event.get("tool_name"),
                       target=bmlog.cap((event.get("tool_input") or {}).get("file_path")

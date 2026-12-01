@@ -2,6 +2,7 @@
   "project": "El Pibe",
   "language": "es",
   "docs_root": "docs",
+  "folders": {"bugs": "bugs", "proposals": "proposals"},
   "state_dir": ".backoffice",
   "tracker": {
     "name": "Jira",

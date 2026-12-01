@@ -112,7 +112,8 @@ To verify live in phase 6 (not checkable offline): plugin agents accept `skills:
 | 3 | Prompts: two agents, `backoffice-format`, two handoff skills, eight file skills, templates with the real skeletons (no sibling reads, Rule sections fixed) | review against both peer reviews' contradiction tables |
 | 4 | Board generator with a `closed` column; monitoring (`bmlog`, `monitor`, `bm_report`) reading the handback; `entry_mention`, `plan_approved` (status-aware, delivered at Stop) | board rendered from el-pibe's CSVs; report run on one archived session |
 | 5 | README, config example, version 0.2.0, marketplace description | — |
-| 6 | el-pibe-back (needs `/add-dir`): move the in-repo harness to `.claude/.old/`, clean `settings.json` and `CLAUDE.md`, write `.claude/backoffice.json`, migrate the `closed` row and EPSE-199, install the plugin, one live run | live session |
+| 5b | `/backoffice:setup` (`setup.py detect|apply`): config, kind folders (`bugs`, `features` by default), git excludes, `settings.local.json` grants; the guard allows exact `bm.py` calls; BM work folder moved under the state folder (0.3.0) | temp repos: fresh, re-run, folder and source change, malformed settings, el-pibe config without `folders`; guard cases |
+| 6 | el-pibe-back (needs `/add-dir`): move the in-repo harness to `.claude/.old/`, clean `settings.json` and `CLAUDE.md`, write `.claude/backoffice.json`, migrate the `closed` row and EPSE-199, install the plugin, run `/backoffice:setup` (keeps `proposals` as the folder), one live run | live session |
 
 ## Out of v1
 

@@ -94,7 +94,7 @@ class Project:
 
     # Paths
     def root(self, kind):
-        return os.path.join(self.docs, kind)
+        return os.path.join(self.docs, (self.cfg.get("folders") or {}).get(kind, kind))
 
     def state_path(self, *parts):
         path = os.path.join(self.state, *parts)
