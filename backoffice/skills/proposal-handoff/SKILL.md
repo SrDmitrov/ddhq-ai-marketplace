@@ -19,7 +19,7 @@ event: <event>
 EOF
 ```
 
-For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`no_jira_<slug>` without a reference; slug in lowercase words joined by hyphens). Tell the user the result in one line. A `refused:` line means nothing changed: fix the packet, or ask the user for the missing fact.
+For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`event: new` is then optional) (`no_jira_<slug>` without a reference; slug in lowercase words joined by hyphens). Tell the user the result in one line. A `refused:` line means nothing changed: fix the packet, or ask the user for the missing fact.
 
 ## Events
 

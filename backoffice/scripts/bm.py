@@ -203,7 +203,7 @@ def submit(project, text):
     kind = packet.pop("kind", "")
     if kind not in project.kinds:
         raise Refused("field `kind` must be one of: %s" % ", ".join(project.kinds))
-    event = packet.pop("event", "")
+    event = packet.pop("event", "") or ("new" if "new" in packet else "")
     ev = project.event(kind, event)
     if not ev:
         raise Refused("unknown %s event %r (events: %s)" % (kind, event, ", ".join(project.kinds[kind]["events"])))

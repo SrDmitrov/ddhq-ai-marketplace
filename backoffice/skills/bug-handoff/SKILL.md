@@ -19,7 +19,7 @@ event: <event>
 EOF
 ```
 
-For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`no_jira_<slug>` without a reference; slug in lowercase words joined by hyphens). Tell the user the result in one line. A `refused:` line means nothing changed: fix the packet, or ask the user for the missing fact.
+For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`event: new` is then optional) (`no_jira_<slug>` without a reference; slug in lowercase words joined by hyphens). Tell the user the result in one line. A `refused:` line means nothing changed: fix the packet, or ask the user for the missing fact.
 
 ## Events
 
@@ -32,7 +32,7 @@ For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`no_jira_<s
 | `plan-approved` | The user approves the plan (ExitPlanMode accepted). | `plan_file`; `platforms`; `branch` if it exists |
 | `implementation-started` | The fix branch exists after the plan was approved without one. | `branch` |
 | `plan-changed` | An approved plan changes (platform feedback, PR changes). | `plan_file`; `platforms` if they change; `facts` |
-| `feedback-opened` / `feedback-settled` | An exchange with another platform opens / is settled. | — |
+| `feedback-opened` / `feedback-settled` | An exchange with another platform opens / is settled, including one the diagnosis waits on. | — |
 | `implemented` | The implementation is complete, tested and committed. | `facts` (branch, commits, verification) |
 | `qa-started` | Implementation is ready for QA, or a merged entry needs QA again after a late bug. Run the `qa` skill. | — |
 | `merged` / `reopened` / `deployed` | The PR is merged into the integration branch, after QA / from `qa` or `merged`; from `qa` only on the user's word, or for a finding that needs re-planning (then `plan-changed` with an annex) / the fix runs in production. | — |
