@@ -46,7 +46,7 @@ It checks the input and the existing files before writing anything, then:
 - adds the state folder, and `settings.local.json` unless git already ignores it, to `.git/info/exclude`;
 - in `.claude/settings.local.json`: `Edit` on both kind folders, the read tools of the chosen sources, and the docs root and state folder in `additionalDirectories` (worktree sessions use the main checkout's tree). Rules from a previous configuration that no longer apply are removed.
 
-`bm.py` calls need no rule: the plugin's guard hook allows its exact commands.
+`bm.py` calls need no rule: the plugin's guard hook allows its exact commands, except `bm.py queue requeue|drop`, the user's override of stuck BM work, which it always asks the user for.
 
 - `refused: ...` (exit 1): fix the value it names and run `apply` again. On "cannot write" from a worktree, ask the user to run setup from the main checkout.
 - Exit 2: the sandbox protects the settings file. Make the printed changes in it with Edit (Read it first; create it if missing).
