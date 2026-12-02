@@ -114,7 +114,7 @@ class Project:
     def header(self, kind):
         k = self.kinds[kind]
         return ["jira_reference", "report_date", "last_update", k["title_column"], "branch", k["level"]["column"],
-                "status", "awaiting_feedback", "platforms"]
+                "status", "awaiting_feedback", "technical_priority", "platforms"]
 
     def title_col(self, kind):
         return self.kinds[kind]["title_column"]

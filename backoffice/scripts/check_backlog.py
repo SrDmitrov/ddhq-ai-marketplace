@@ -59,8 +59,9 @@ def check_row(project, kind, row, where):
     if not (value in level["values"] or (level["optional"] and value == "")):
         errors.append("%s: %s %r not in %s%s" % (where, level["column"], value, level["values"],
                                                  " or empty" if level["optional"] else ""))
-    if row.get("awaiting_feedback") not in ("yes", "no"):
-        errors.append("%s: awaiting_feedback must be yes or no: %r" % (where, row.get("awaiting_feedback")))
+    for col in ("awaiting_feedback", "technical_priority"):
+        if row.get(col) not in ("yes", "no"):
+            errors.append("%s: %s must be yes or no: %r" % (where, col, row.get(col)))
     platforms = (row.get("platforms") or "").split()
     allowed = project.platforms()
     if not set(platforms) <= set(allowed) or len(platforms) != len(set(platforms)):

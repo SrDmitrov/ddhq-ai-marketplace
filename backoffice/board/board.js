@@ -47,6 +47,7 @@
     const picked = pickedRanks(k);
     return (!picked.length || picked.includes(x[k.rankField]))
       && (!$("feedback").checked || x.awaiting_feedback === "yes")
+      && (!$("techprio").checked || x.technical_priority === "yes")
       && data.platforms.every(p => !$("p-" + p).checked || x.platforms.split(" ").includes(p))
       && (!q || [x.jira_reference, x.branch, x[k.titleField]].some(v => (v || "").toLowerCase().includes(q)));
   }
@@ -58,7 +59,10 @@
     const ref = el("div");
     ref.append(el("div", "jira", x.jira_reference), el("div", "created", x.report_date));
     top.append(ref);
-    if (x.awaiting_feedback === "yes") top.append(el("span", "pill feedback", "Needs feedback"));
+    const flags = el("div", "flags");
+    if (x.technical_priority === "yes") flags.append(el("span", "pill techprio", "Tech priority"));
+    if (x.awaiting_feedback === "yes") flags.append(el("span", "pill feedback", "Needs feedback"));
+    if (flags.childElementCount) top.append(flags);
     card.append(top, el("div", "title", x[k.titleField]));
     if (x.branch) card.append(el("div", "branch", x.branch.split(" ").join("\n")));
     const platforms = x.platforms.split(" ").filter(Boolean);
@@ -121,7 +125,7 @@
     for (const column of [...k.columns, ...other]) {
       const inColumn = shown
         .filter(x => column.statuses ? column.statuses.includes(x.status) : !known.has(x.status))
-        .sort((a, b) => rankOf(k, a) - rankOf(k, b) || b.last_update.localeCompare(a.last_update));
+        .sort((a, b) => (b.technical_priority === "yes") - (a.technical_priority === "yes") || rankOf(k, a) - rankOf(k, b) || b.last_update.localeCompare(a.last_update));
       const col = el("section", "column");
       const h = el("h2");
       h.append(el("span", "", column.label), el("span", "n", inColumn.length));
@@ -264,7 +268,7 @@
 
   async function start() {
     await load();
-    for (const id of ["search", "feedback"]) $(id).addEventListener("input", renderBoard);
+    for (const id of ["search", "feedback", "techprio"]) $(id).addEventListener("input", renderBoard);
     document.addEventListener("click", e => { if (!$("rank").contains(e.target)) $("rank").open = false; });
     const close = () => go(route().kind);
     $("close").addEventListener("click", close);

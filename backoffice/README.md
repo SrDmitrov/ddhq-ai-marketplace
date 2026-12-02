@@ -24,7 +24,7 @@ SubagentStop gate ── checks report + documents; commits checkpoint, last_upd
 
 ## Events
 
-Row events (script only): `picked`, `planning-started` (bugs), `implementation-started`, `feedback-opened`, `feedback-settled`, `qa-started`, `merged`, `reopened`, `deployed`, `closed`, `rename`, `reclassify`, `sync`.
+Row events (script only): `picked`, `planning-started` (bugs), `implementation-started`, `feedback-opened`, `feedback-settled`, `tech-priority-set`, `tech-priority-cleared`, `qa-started`, `merged`, `reopened`, `deployed`, `closed`, `rename`, `reclassify`, `sync`.
 
 Document events (row part by the script, documents by a BM): `new`, `diagnosis-done` (bugs) / `analysis-done` (proposals), `plan-approved`, `plan-changed`, `implemented`, `amend`.
 

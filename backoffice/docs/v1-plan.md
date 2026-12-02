@@ -42,6 +42,7 @@ Row events (script only, no agent):
 | `planning-started` | `diagnosis` → `plan` | — |
 | `implementation-started` | → `implementation`, sets `branch` (new: closes the gap after a plan approved without a branch) | same |
 | `feedback-opened` / `feedback-settled` | `awaiting_feedback` yes / no | same |
+| `tech-priority-set` / `tech-priority-cleared` | `technical_priority` yes / no (any non-final status, `created` included) | same |
 | `merged` / `reopened` / `deployed` | as today | as today |
 | `closed` | from `created`, `diagnosis`, `plan`; writes `closure.md` (reason enum + note) | from `created`, `analysis` |
 | `rename` | new tracker reference: folder, row, links in the kind root | same |

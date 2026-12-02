@@ -340,7 +340,7 @@ def submit_new(project, kind, ev, name, packet):
         _, rows = backlog.read(project, kind)
         row = {"jira_reference": refs, "report_date": report_date, "last_update": today(),
                project.title_col(kind): title, "branch": "", project.level(kind)["column"]: packet.get("level", ""),
-               "status": "created", "awaiting_feedback": "no", "platforms": ""}
+               "status": "created", "awaiting_feedback": "no", "technical_priority": "no", "platforms": ""}
         validate_row(project, kind, row)
         folder = os.path.join(project.root(kind), name)
         os.makedirs(folder)
@@ -406,7 +406,8 @@ def submit_reclassify(project, kind, ev, name, folder, packet):
         new_row = {"jira_reference": row["jira_reference"], "report_date": row["report_date"],
                    "last_update": today(), project.title_col(to): title, "branch": row["branch"],
                    project.level(to)["column"]: packet.get("level", ""), "status": status,
-                   "awaiting_feedback": row["awaiting_feedback"], "platforms": row["platforms"]}
+                   "awaiting_feedback": row["awaiting_feedback"], "technical_priority": row["technical_priority"],
+                   "platforms": row["platforms"]}
         validate_row(project, to, new_row)
         target = os.path.join(project.root(to), name)
         os.makedirs(project.root(to), exist_ok=True)
@@ -451,7 +452,8 @@ def sync(project, kinds, quiet=False):
                 in_rel = bool(branches) and all(b in release or merged_by_log(project, "release", b) for b in branches)
                 finished = folder and os.path.basename(os.path.dirname(folder)) == FINISHED
                 ready = (row["status"] == "deployed" and in_int and in_rel) or row["status"] == "closed"
-                if folder and not finished and ready and older_than(row["last_update"], hours):
+                moving = folder and not finished and ready and older_than(row["last_update"], hours)
+                if moving:
                     target = os.path.join(project.root(kind), FINISHED, os.path.basename(folder))
                     if os.path.exists(target):
                         attention.append("- attention: %s: already in %s/, not moved" % (label, FINISHED))
@@ -461,8 +463,16 @@ def sync(project, kinds, quiet=False):
                         out.lines.append("- %s: moved to %s/" % (label, FINISHED))
                 if quiet or finished:
                     continue
+                if row["status"] == "deployed" and folder and not moving:
+                    why = ("no branch recorded" if not branches
+                           else "not merged into %s" % project.branch_ref("integration") if not in_int
+                           else "not merged into %s" % project.branch_ref("release") if not in_rel
+                           else "waits finish_after_hours (%sh) from last_update %s" % (hours, row["last_update"]))
+                    attention.append("- attention: %s: deployed, not in %s/: %s" % (label, FINISHED, why))
                 if row["awaiting_feedback"] == "yes":
                     attention.append("- attention: %s: awaiting feedback" % label)
+                if row["status"] == "created" and row["technical_priority"] == "yes":
+                    attention.append("- attention: %s: technical priority, not picked" % label)
                 if row["status"] == "created" and row.get(level_col) in ("critical", "high"):
                     attention.append("- attention: %s: new, %s %s" % (label, level_col, row[level_col]))
                 if in_int and row["status"] in QA_MERGED:

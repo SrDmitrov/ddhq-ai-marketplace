@@ -5,7 +5,7 @@ description: Record a proposal (feature or change request) event in the backoffi
 
 # Proposal handoff
 
-You report what happened. `bm.py` applies the backlog row at once; for document events, a background agent writes the documents when your turn ends. Never edit entry files or `backlog.csv` yourself.
+You report what happened. `bm.py` applies the backlog row at once; for document events, a background agent writes the documents when your turn ends. Never edit entry files or `backlog.csv` yourself. Reading `backlog.csv` is always allowed (Read tool or a read-only command); only `bm.py` writes it.
 
 ## Submit
 
@@ -32,6 +32,7 @@ For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`event: new
 | `implementation-started` | The branch exists after the plan was approved without one. | `branch` |
 | `plan-changed` | An approved plan changes (platform feedback, PR changes). | `plan_file`; `platforms` if they change; `facts` |
 | `feedback-opened` / `feedback-settled` | An exchange with another platform opens / is settled. | — |
+| `tech-priority-set` / `tech-priority-cleared` | The technical team marks / unmarks the entry as technical priority, whatever its priority. | — |
 | `implemented` | The implementation is complete, tested and committed. | `facts` (branch, commits, adjustments, pending work on other platforms) |
 | `qa-started` | Implementation is ready for QA, or a merged entry needs QA again after a late bug. Run the `qa` skill. | — |
 | `merged` / `reopened` / `deployed` | The PR is merged into the integration branch, after QA / from `qa` or `merged`; from `qa` only on the user's word, or for a finding that needs re-planning (then `plan-changed` with an annex) / the change runs in production. | — |

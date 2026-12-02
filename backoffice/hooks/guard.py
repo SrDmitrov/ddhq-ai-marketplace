@@ -2,7 +2,7 @@
 
 - backoffice-manager agents: Write/Edit only inside the entry folders of the items they started with `bm.py packet`;
   Bash only for the BM subcommands of bm.py. Fails closed.
-- Main session and other agents: backlog.csv is written by bm.py only (deny); entry documents
+- Main session and other agents: backlog.csv is written by bm.py only (deny writes, reads pass); entry documents
   belong to the BM (ask); `<entry>/qa/...` (QA evidence and results.json) is free. Fails open.
 - Exact bm.py calls (BM subcommands for agents; submit with a quoted heredoc, sync, validate, qa-report for the
   main session) are allowed here, so projects need no Bash permission rule for them.
@@ -22,7 +22,16 @@ BM_PY = r"^\s*(?:/usr/bin/)?python3?\s+[\"']?%s/scripts/bm\.py[\"']?\s+" % re.es
 BM_BASH = re.compile(BM_PY + r"(packet|digest|images|evidence|next-annex|validate)\b([^;&|<>`$()\n]*)$")
 MAIN_BASH = re.compile(BM_PY + r"(sync|validate|qa-report)\b[^;&|<>`$()\n]*$")
 SUBMIT = re.compile(BM_PY + r"submit\s+<<\s*'([A-Za-z_]+)'\s*$")
-CSV_WRITE = re.compile(r">|\bsed\s+-i|\btee\b|\bmv\b|\bcp\b|\brm\b|\bperl\s+-i")
+_SEG = r"[^;&|\n]*"  # rest of one simple command
+_CSV = r"[\"']?[^\s;&|<>\"']*backlog\.csv\b"
+# Writes that target backlog.csv: redirect into it, in-place edit, tee into it, mv/rm of it, cp onto it.
+# Reads (cat, head, `2>/dev/null`, cp/tee of it elsewhere) pass.
+CSV_WRITE = re.compile(
+    r">>?\|?\s*" + _CSV
+    + r"|\b(?:sed|perl)\b" + _SEG + r"(?:\s-[A-Za-z]*i|--in-place)" + _SEG + r"backlog\.csv"
+    + r"|\b(?:sed|perl)\b" + _SEG + r"backlog\.csv" + _SEG + r"(?:\s-[A-Za-z]*i|--in-place)"
+    + r"|\b(?:tee|mv|rm|truncate)\s" + _SEG + r"backlog\.csv"
+    + r"|\bcp\s" + _SEG + r"backlog\.csv[\"']?\s*(?:$|[;&|\n])")
 
 
 def _inside(path, folder):
@@ -91,8 +100,9 @@ def main_rules(event, project):
         if _main_command(command):
             return pre_tool("allow", "backoffice bm.py command")
         if "backlog.csv" in command and "bm.py" not in command and CSV_WRITE.search(command):
-            return pre_tool("deny", "backlog.csv is written only by bm.py: submit the event with the "
-                                    "backoffice bug-handoff or proposal-handoff skill.")
+            return pre_tool("deny", "Writing backlog.csv is reserved to bm.py: submit the event with the backoffice "
+                                    "bug-handoff or proposal-handoff skill. Reading it is allowed: use the Read tool "
+                                    "or a command that does not write to it.")
         return None
     path = _real(project, inp.get("file_path") or "")
     for kind in project.kinds:

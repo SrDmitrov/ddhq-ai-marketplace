@@ -53,6 +53,10 @@ def write_atomic(path, text):
         raise
 
 
+# Columns added after v1, with the value old rows get.
+ADDED_COLUMNS = {"technical_priority": "no"}
+
+
 def csv_path(project, kind):
     return os.path.join(project.root(kind), "backlog.csv")
 
@@ -67,7 +71,14 @@ def read(project, kind):
     if not records:
         return project.header(kind), []
     header = records[0]
-    return header, [dict(zip(header, r + [""] * (len(header) - len(r)))) for r in records[1:]]
+    rows = [dict(zip(header, r + [""] * (len(header) - len(r)))) for r in records[1:]]
+    added = [c for c in ADDED_COLUMNS if c not in header]
+    if added and [c for c in project.header(kind) if c not in added] == header:
+        # Older CSV: fill the columns added since with their defaults; the next write persists them.
+        for row in rows:
+            row.update({c: ADDED_COLUMNS[c] for c in added})
+        header = project.header(kind)
+    return header, rows
 
 
 def write(project, kind, rows):
