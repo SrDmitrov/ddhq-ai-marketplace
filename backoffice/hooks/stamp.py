@@ -1,4 +1,4 @@
-"""PostToolUse (Bash): log `bm.py submit` and `sync` results, and give the items a submit just queued their
+"""PostToolUse (Bash): log `bm.py submit`, `sync` and `queue` results, and give the items a submit just queued their
 session and transcript. The transcript path never passes through the model, so plugins that mask session ids
 cannot break it.
 
@@ -15,7 +15,7 @@ import bmlog
 import bmqueue
 
 QUEUED = re.compile(r"\bqueued ([0-9a-f]{8})\b")
-COMMAND = re.compile(r"bm\.py[\"']?\s+(submit|sync)\b")
+COMMAND = re.compile(r"bm\.py[\"']?\s+(submit|sync|queue)\b")
 
 
 def main():

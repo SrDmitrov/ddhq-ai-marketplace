@@ -21,6 +21,7 @@
     "events": {
       "new": {"type": "doc", "docs": ["description.md"], "fields": {"level": "required", "report_date": "optional", "refs": "optional"}, "model": "sonnet", "effort": "medium"},
       "picked": {"type": "row", "from": ["created"], "status": "diagnosis"},
+      "unpicked": {"type": "row", "from": ["diagnosis", "plan"], "status": "created"},
       "diagnosis-done": {"type": "doc", "from": ["created", "diagnosis", "plan"], "status_from": {"created": "diagnosis"}, "docs": ["diagnosis.md"], "fields": {"level": "required"}, "model": "sonnet", "effort": "medium"},
       "planning-started": {"type": "row", "from": ["created", "diagnosis"], "status": "plan"},
       "plan-approved": {"type": "doc", "from": ["created", "diagnosis", "plan"], "status": "plan", "docs": ["plan.md"], "fields": {"platforms": "optional", "branch": "optional"}, "model": "sonnet", "effort": "medium"},
@@ -65,6 +66,7 @@
     "events": {
       "new": {"type": "doc", "docs": ["description.md"], "fields": {"level": "optional", "report_date": "optional", "refs": "optional"}, "model": "sonnet", "effort": "medium"},
       "picked": {"type": "row", "from": ["created"], "status": "analysis"},
+      "unpicked": {"type": "row", "from": ["analysis"], "status": "created"},
       "analysis-done": {"type": "doc", "from": ["created", "analysis"], "status_from": {"created": "analysis"}, "docs": ["analysis.md"], "fields": {"level": "required_if_empty"}, "model": "sonnet", "effort": "medium"},
       "plan-approved": {"type": "doc", "from": ["created", "analysis"], "status": "analysis", "docs": ["plan.md"], "fields": {"platforms": "optional", "branch": "optional"}, "model": "sonnet", "effort": "medium"},
       "implementation-started": {"type": "row", "from": ["analysis"], "status": "implementation", "fields": {"branch": "required"}},

@@ -1,16 +1,20 @@
-"""Stop (main session): at the end of the turn, hand this session's queued document events to BM agents.
+"""Stop (main session): at the end of the turn, hand the queued document events to BM agents.
 
-Blocks the stop with the exact Agent calls to make: one agent per entry, its items in submit order. The turn's
-transcript is complete by then, so the BM digest includes the conclusion that settled the phase. Plan nudges with no
-plan event submitted yet are repeated here once. A continuation (stop_hook_active) still dispatches items queued
-during it, but repeats no nudge, so the hook cannot loop.
+Blocks the stop with the exact Agent calls to make: one agent per entry, its items in submit order. The queue belongs
+to no session: this session launches its own items now (its turn is over, so the BM digest includes the conclusion
+that settled the phase) and another session's items once that session's transcript has been idle for IDLE_AFTER (its
+turn is over too). The BM always digests the item's source transcript, whichever session launches it. Plan nudges
+with no plan event submitted yet are repeated here once. A continuation (stop_hook_active) still dispatches items
+queued during it, but repeats no nudge, so the hook cannot loop.
 
-Orphans (queued items the stamp hook missed, so with no session) are adopted here: with this session's transcript
-when it shows the `queued <id>` line, so the submit happened here; otherwise only once stale, with no transcript,
-since another session may still stamp it and the BM must not digest the wrong conversation.
+Items the stamp hook missed (no source transcript) get one: the project transcript that shows their `queued <id>`
+line. Until one is found they are not launched; past bmqueue.ORPHAN_AFTER they count as stuck, for the user to
+requeue (facts only) or drop.
 """
+import os
 import sys
-from datetime import datetime, timedelta, timezone
+import time
+from datetime import timedelta
 
 from _common import KINDS, emit, project_for, read_event
 from plan_approved import message, update_nudges
@@ -18,31 +22,56 @@ from plan_approved import message, update_nudges
 import bmlog
 import bmqueue
 
-REDISPATCH_AFTER = timedelta(minutes=10)
-
-
-def _stale(item):
-    try:
-        updated = datetime.strptime(item.get("updated", "")[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
-    except ValueError:
-        return True
-    return datetime.now(timezone.utc) - updated > REDISPATCH_AFTER
+IDLE_AFTER = timedelta(minutes=10)
 
 
 def _orphan(item):
-    return not item.get("session_id") and item.get("status") == "queued"
+    return item.get("status") == "queued" and not item.get("transcript") and not item.get("facts_only")
 
 
-def _submitted_here(path, ids):
-    """The ids whose `queued <id>` line appears in the transcript at path."""
-    if not ids:
-        return set()
+def _find_sources(folder, orphans):
+    """{id: transcript path} for orphans whose `queued <id>` line appears in a transcript of this project folder."""
+    if not orphans or not folder:
+        return {}
     try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            text = fh.read()
-    except (OSError, TypeError):
-        return set()
-    return {i for i in ids if "queued " + i in text}
+        paths = [os.path.join(folder, n) for n in os.listdir(folder) if n.endswith(".jsonl")]
+    except OSError:
+        return {}
+    oldest = time.time() - max(bmqueue.age(i) for i in orphans).total_seconds() - 60
+    found = {}
+    for path in paths:
+        try:
+            if os.path.getmtime(path) < oldest:
+                continue
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            continue
+        for item in orphans:
+            if item["id"] not in found and "queued " + item["id"] in text:
+                found[item["id"]] = path
+    return found
+
+
+def _idle(path):
+    try:
+        return time.time() - os.path.getmtime(path) > IDLE_AFTER.total_seconds()
+    except OSError:
+        return True
+
+
+def _ready(item, session):
+    status = item.get("status")
+    if status == "dispatched":
+        if bmqueue.age(item) <= bmqueue.REDISPATCH_AFTER or item.get("attempts", 0) >= bmqueue.MAX_ATTEMPTS:
+            return False
+    elif status != "queued":
+        return False
+    if item.get("facts_only"):
+        return True
+    if not item.get("transcript"):
+        return False
+    return item.get("session_id") == session or _idle(item["transcript"])
 
 
 def main():
@@ -54,20 +83,21 @@ def main():
     if not project or not session:
         return
 
-    transcript_path = event.get("transcript_path")
-    here = _submitted_here(transcript_path, {i["id"] for i in bmqueue.load(project) if _orphan(i)})
+    sources = _find_sources(os.path.dirname(event.get("transcript_path") or ""),
+                            [i for i in bmqueue.load(project) if _orphan(i)])
 
     def take(items):
         picked = []
         for item in items:
-            if _orphan(item) and (item["id"] in here or _stale(item)):
-                item["session_id"] = session
-                item["transcript"] = transcript_path if item["id"] in here else None
-            if item.get("session_id") != session:
+            if item["id"] in sources and _orphan(item):
+                item["transcript"] = sources[item["id"]]
+                item["session_id"] = os.path.basename(sources[item["id"]])[:-len(".jsonl")]
+            if not _ready(item, session):
                 continue
-            if item["status"] == "queued" or (item["status"] == "dispatched" and _stale(item)):
-                bmqueue.touch(item, "dispatched")
-                picked.append(dict(item))
+            bmqueue.touch(item, "dispatched")
+            item["attempts"] = item.get("attempts", 0) + 1
+            item["dispatched_by"] = session
+            picked.append(dict(item))
         return picked
     picked = bmqueue.update(project, take)
 
@@ -92,13 +122,18 @@ def main():
                         " ".join(i["id"] for i in group)))
     parts = []
     if calls:
-        parts.append("Backoffice: hand the documentation events of this turn to background agents. Make exactly "
-                     "these calls, then end the turn with one short line:\n" + "\n".join(calls))
+        text = ("Backoffice: hand the queued documentation events to background agents. Make exactly these calls, "
+                "then end the turn with one short line:\n" + "\n".join(calls))
+        if any(i.get("session_id") != session for i in picked):
+            text += ("\nSome items come from another session's finished turn: launch them too. Their agents read that "
+                     "session's conversation, not this one.")
+        parts.append(text)
     if nudges:
         parts.append(message(nudges) + " If it is not, ignore this.")
     if not parts:
         return
-    bmlog.log(project, event, "dispatch", items=[i["id"] for i in picked], nudges=[n["entry"] for n in nudges])
+    bmlog.log(project, event, "dispatch", items=[i["id"] for i in picked], nudges=[n["entry"] for n in nudges],
+              foreign=[i["id"] for i in picked if i.get("session_id") != session])
     emit({"decision": "block", "reason": "\n\n".join(parts)})
 
 

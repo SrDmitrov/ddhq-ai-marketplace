@@ -53,6 +53,11 @@ def main():
     ids = [i["id"] for i in items]
     if problems:
         if event.get("stop_hook_active"):
+            def give_up(queue_items):
+                for item in queue_items:
+                    if item["id"] in ids:
+                        item["gave_up"] = True
+            bmqueue.update(project, give_up)
             bmlog.log(project, event, "gate.giveup", items=ids, problems=problems)
         else:
             bmlog.log(project, event, "gate.block", items=ids, problems=problems)

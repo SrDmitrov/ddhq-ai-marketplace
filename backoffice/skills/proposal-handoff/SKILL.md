@@ -1,6 +1,6 @@
 ---
 name: proposal-handoff
-description: Record a proposal (feature or change request) event in the backoffice (the proposals folder, `features` by default, and its backlog). Use when a proposal is requested, picked, analysed, its plan is approved or changed, its branch is created, feedback with another platform opens or settles, it is implemented, enters QA, is merged, reopened or deployed, it goes back to analysis, it is dropped without a code change, it gets a tracker reference, it turns out to be a bug, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
+description: Record a proposal (feature or change request) event in the backoffice (the proposals folder, `features` by default, and its backlog). Use when a proposal is requested, picked, analysed, its plan is approved or changed, its branch is created, feedback with another platform opens or settles, it is implemented, enters QA, is merged, reopened or deployed, it goes back to analysis, it goes back to the backlog unworked, it is dropped without a code change, it gets a tracker reference, it turns out to be a bug, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
 ---
 
 # Proposal handoff
@@ -27,6 +27,7 @@ For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`event: new
 |---|---|---|
 | `new` | A proposal arrives (email, Jira issue, user) and no entry exists. | `priority` only if the source states one; `report_date` if not today; `refs` for several references; `sources`; `facts` |
 | `picked` | The user picks a `created` proposal to work on. | — |
+| `unpicked` | From `analysis` back to `created`, on the user's word: the proposal was picked but nobody worked on it yet, so it returns to the backlog. Documents and branch stay. | — |
 | `analysis-done` | The analysis is settled in the session. If the session skipped the analysis as simple and low-impact, do not submit this event. | `priority` (required when still empty); `facts` |
 | `plan-approved` | The user approves the plan (ExitPlanMode accepted). | `plan_file`; `platforms`; `branch` if it exists |
 | `implementation-started` | The branch exists after the plan was approved without one. | `branch` |
@@ -47,6 +48,10 @@ Proposals have no planning event: the entry stays in `analysis` until the plan i
 Fields: `platforms` are the other platforms the plan touches (the keys of `platforms` in `.claude/backoffice.json`); `sources` are files, tracker keys, email subject/sender/date or thread hints; `facts` hold only what the transcript cannot show (a decision taken outside the session, a PR state). Before a substantial `amend` of a non-deliverable document (deployment plan, procedure), get the user's approval and say so in `facts`.
 
 Sync: when the user asks to refresh the backlog, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bm.py" sync` and relay its changes and attention lines. Sync never sets `merged` or `deployed`; ask the user.
+
+## Queue
+
+The BM queue belongs to no session: an item keeps the conversation that submitted it, and any session's end of turn may launch it once that turn is over. Never edit `.backoffice/queue.json` or call `bmqueue`; the guard denies it. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bm.py" queue` lists open BM work and flags stuck items (startup and `sync` report them too). A stuck item is the user's call, never yours: tell the user, and only on their explicit order run `bm.py queue requeue <ids>` (dispatch again; with no source conversation the agent works from the facts only) or `bm.py queue drop <ids> --note "<why>"` (close without work). Both ask the user for approval.
 
 ## Agents
 

@@ -6,6 +6,8 @@ Main session:
   bm.py sync [--quiet] [--kind K]   refresh last_update, move finished folders, flag merges that skip QA
   bm.py qa-report ENTRY   validate ENTRY/qa/results.json and render ENTRY/qa_report.html
   bm.py validate [--kind K] [--entry TITLE]
+  bm.py queue             list open BM work, with stuck items flagged
+  bm.py queue requeue IDS | drop IDS [--note TEXT]   user override (the guard asks the user)
 BM agent (queued items, one entry per agent):
   bm.py packet IDS | digest IDS | images IDS [--only 3,4] | evidence ID SRC [NAME] | next-annex ID PLATFORM
 
@@ -356,8 +358,8 @@ def submit_new(project, kind, ev, name, packet):
 def _refuse_if_busy(project, name):
     busy = bmqueue.open_for_entry(project, name)
     if busy:
-        raise Refused("%s has open BM work (%s); retry after it finishes"
-                      % (name, ", ".join("%s %s" % (i["id"], i["event"]) for i in busy)))
+        raise Refused("%s has open BM work (%s); retry after it finishes. If it is stuck, the user can requeue or "
+                      "drop it: `bm.py queue`" % (name, ", ".join("%s %s" % (i["id"], i["event"]) for i in busy)))
 
 
 def submit_rename(project, kind, ev, name, folder, packet):
@@ -495,6 +497,11 @@ def sync(project, kinds, quiet=False):
             backlog.write(project, kind, rows)
     if quiet:
         return out.lines
+    for item in bmqueue.load(project):
+        why = item.get("kind") in kinds and bmqueue.stuck(item)
+        if why:
+            attention.append("- attention: %s: BM item %s (%s) stuck: %s; the user decides: `bm.py queue requeue|drop`"
+                             % (item["entry"], item["id"], item["event"], why))
     return ["sync · %s" % ", ".join(kinds)] + (out.lines or ["- no change"]) + attention
 
 
@@ -553,6 +560,10 @@ def _workdir(project, ids):
 
 def cmd_packet(project, ids):
     group = _group(project, ids)
+    closed = [i for i in group if i["status"] not in bmqueue.OPEN]
+    if closed:
+        raise Refused("items already closed: %s; do not work on them"
+                      % ", ".join("%s %s" % (i["id"], i["status"]) for i in closed))
 
     def start(items):
         for item in items:
@@ -680,6 +691,54 @@ def commit(project, items):
     return lines
 
 
+# ---------- queue (main session) ----------
+
+def cmd_queue(project, action, ids, note):
+    """List open items, or apply the user's override: requeue (dispatch again) or drop (close without work)."""
+    if action == "list":
+        if ids:
+            raise Refused("`queue` takes item ids only with requeue or drop")
+        lines = []
+        for item in bmqueue.load(project):
+            if item.get("status") not in bmqueue.OPEN:
+                continue
+            why = bmqueue.stuck(item)
+            source = (item.get("session_id") or "")[:8] or "none"
+            lines.append("%s · %s/%s · %s · %s %s ago · source %s%s%s"
+                         % (item["id"], item["kind"], item["entry"], item["event"], item["status"],
+                            bmqueue.short(bmqueue.age(item)), source, " (facts only)" if item.get("facts_only") else "",
+                            " · STUCK: " + why if why else ""))
+        return lines or ["no open BM work"]
+    if not ids:
+        raise Refused("queue %s needs item ids" % action)
+
+    def override(items):
+        by_id = {i["id"]: i for i in items}
+        missing = [x for x in ids if x not in by_id]
+        if missing:
+            raise Refused("unknown queue items: %s" % ", ".join(missing))
+        closed = [x for x in ids if by_id[x].get("status") not in bmqueue.OPEN]
+        if closed:
+            raise Refused("items already closed: %s" % ", ".join("%s %s" % (x, by_id[x]["status"]) for x in closed))
+        lines = []
+        for x in ids:
+            item = by_id[x]
+            for key in ("agent_id", "gave_up", "attempts"):
+                item.pop(key, None)
+            if action == "drop":
+                item["note"] = note
+                bmqueue.touch(item, "dropped")
+                lines.append("dropped %s (%s %s)" % (x, item["entry"], item["event"]))
+            else:
+                item["facts_only"] = not item.get("transcript")
+                bmqueue.touch(item, "queued")
+                lines.append("requeued %s (%s %s): dispatched at the end of a turn%s"
+                             % (x, item["entry"], item["event"],
+                                ", from the facts only (no source conversation)" if item["facts_only"] else ""))
+        return lines
+    return bmqueue.update(project, override)
+
+
 # ---------- CLI ----------
 
 def main(argv=None):
@@ -700,6 +759,10 @@ def main(argv=None):
     p_an.add_argument("item")
     p_an.add_argument("platform", help="main or a platform plan name")
     sub.add_parser("qa-report", help="render <entry>/qa_report.html from <entry>/qa/results.json").add_argument("entry")
+    p_q = sub.add_parser("queue", help="list open BM work; requeue or drop items (user override)")
+    p_q.add_argument("action", nargs="?", default="list", choices=("list", "requeue", "drop"))
+    p_q.add_argument("ids", nargs="*")
+    p_q.add_argument("--note", default="", help="why the items are dropped")
     p_sync = sub.add_parser("sync", help="refresh dates, merges and _finished/ moves")
     p_sync.add_argument("--kind", default="all")
     p_sync.add_argument("--quiet", action="store_true", help="dates and moves only, no output")
@@ -726,6 +789,8 @@ def main(argv=None):
             lines = cmd_next_annex(project, args.item, args.platform)
         elif args.cmd == "qa-report":
             lines = cmd_qa_report(project, args.entry)
+        elif args.cmd == "queue":
+            lines = cmd_queue(project, args.action, args.ids, args.note)
         elif args.cmd == "sync":
             lines = sync(project, kinds, quiet=args.quiet)
             if args.quiet:

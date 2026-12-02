@@ -10,25 +10,31 @@ Bugs and proposals are two separate harnesses (agents, skills, templates). They 
 main session ──bug-handoff / proposal-handoff skill──> bm.py submit (packet on stdin)
                                                           │  row events: backlog.csv, done
                                                           │  document events: row part now, item queued
-PostToolUse stamp ── adds session + transcript to the item (never through the model)
-Stop dispatch ────── end of turn: "spawn these agents" (one per entry)
+PostToolUse stamp ── adds the source session + transcript to the item (never through the model)
+Stop dispatch ────── end of turn: "spawn these agents" (one per entry); own items now, other sessions' once idle
 BM agent ─────────── bm.py packet → digest → file skills → documents → report
 SubagentStop gate ── checks report + documents; commits checkpoint, last_update, item done
 ```
 
 | Actor | Writes |
 |---|---|
-| `bm.py` | `backlog.csv`, entry folders, `closure.md`, `.backoffice.json`, `_finished/` moves, the queue |
+| `bm.py` | `backlog.csv`, entry folders, `closure.md`, `.backoffice.json`, `_finished/` moves, the queue (direct writes denied) |
 | BM agents | the documents of their entry, nothing else |
 | Main session | `<entry>/qa/` (QA evidence and `results.json`, no prompt); nothing else under the docs roots (`backlog.*` denied, entry documents ask) |
 
+## Queue
+
+The queue belongs to no session. An item records its source (the session and transcript that submitted it) and the BM always digests that transcript. A session's Stop hook launches its own items at once and another session's items once that session's transcript has been idle for 10 minutes, so the agent sees the turn's conclusion. An item whose source is not found is not launched.
+
+An item is stuck when it has no source conversation after 10 minutes, was dispatched 3 times without starting, its agent stopped without finishing or ran over an hour, or its `Needs:` question waits over 4 hours. Stuck items show at session start, in `sync` attention lines and in `bm.py queue`. Only the user decides: `bm.py queue requeue` (dispatch again, from the facts only when there is no source) or `bm.py queue drop --note` (close without work). The guard always asks the user before either.
+
 ## Events
 
-Row events (script only): `picked`, `planning-started` (bugs), `implementation-started`, `feedback-opened`, `feedback-settled`, `tech-priority-set`, `tech-priority-cleared`, `qa-started`, `merged`, `reopened`, `back-to-diagnosis` (bugs) / `back-to-analysis` (proposals), `deployed`, `closed`, `rename`, `reclassify`, `sync`.
+Row events (script only): `picked`, `unpicked`, `planning-started` (bugs), `implementation-started`, `feedback-opened`, `feedback-settled`, `tech-priority-set`, `tech-priority-cleared`, `qa-started`, `merged`, `reopened`, `back-to-diagnosis` (bugs) / `back-to-analysis` (proposals), `deployed`, `closed`, `rename`, `reclassify`, `sync`.
 
 Document events (row part by the script, documents by a BM): `new`, `diagnosis-done` (bugs) / `analysis-done` (proposals), `plan-approved`, `plan-changed`, `implemented`, `amend`.
 
-Transitions, required fields and board columns live in [kinds.json](kinds.json). Lifecycle: `implementation` -> `qa` -> `merged` -> `deployed`. `merged` is allowed only from `qa`; `qa-started` also moves a merged entry back to `qa` after a late bug, and `reopened` goes from `qa` or `merged` to `implementation`. `back-to-diagnosis` (bugs) / `back-to-analysis` (proposals) moves an `implementation` or `qa` entry back to `diagnosis` / `analysis` and keeps its branch, so it goes through the protocol again. `closed` ends an entry without a code change (`already-fixed`, `not-reproducible`, `duplicate`, `wont-fix`) and writes `closure.md`; it is allowed from `created`, `diagnosis` and `plan` (bugs) or `created` and `analysis` (proposals).
+Transitions, required fields and board columns live in [kinds.json](kinds.json). Lifecycle: `implementation` -> `qa` -> `merged` -> `deployed`. `merged` is allowed only from `qa`; `qa-started` also moves a merged entry back to `qa` after a late bug, and `reopened` goes from `qa` or `merged` to `implementation`. `back-to-diagnosis` (bugs) / `back-to-analysis` (proposals) moves an `implementation` or `qa` entry back to `diagnosis` / `analysis` and keeps its branch, so it goes through the protocol again. `unpicked` returns a picked entry nobody worked on to `created` (from `diagnosis` or `plan` for bugs, `analysis` for proposals). `closed` ends an entry without a code change (`already-fixed`, `not-reproducible`, `duplicate`, `wont-fix`) and writes `closure.md`; it is allowed from `created`, `diagnosis` and `plan` (bugs) or `created` and `analysis` (proposals).
 
 ## Setup in a project
 
@@ -52,6 +58,8 @@ bm.py submit                      packet on stdin (main session, through the han
 bm.py sync [--kind K] [--quiet]   dates from files, _finished/ moves, attention lines (never sets merged)
 bm.py validate [--kind K] [--entry SLUG]
 bm.py qa-report <entry>           validate <entry>/qa/results.json, write <entry>/qa_report.html
+bm.py queue                       open BM work, stuck items flagged
+bm.py queue requeue|drop IDS [--note TEXT]   user override of stuck items (always asks the user)
 setup.py detect | apply           project setup (through /backoffice:setup)
 bm.py packet|digest|images|evidence|next-annex ...   BM agents only
 bm_report.py <run folder> | --all   monitoring report

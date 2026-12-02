@@ -1,6 +1,6 @@
 ---
 name: bug-handoff
-description: Record a bug event in the backoffice (the bugs folder and its backlog). Use when a bug is reported, picked, diagnosed, its planning starts, its plan is approved or changed, its fix branch is created, feedback with another platform opens or settles, it is implemented, enters QA, is merged, reopened or deployed, it goes back to diagnosis, it ends without a code change, it gets a tracker reference, it turns out to be a proposal, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
+description: Record a bug event in the backoffice (the bugs folder and its backlog). Use when a bug is reported, picked, diagnosed, its planning starts, its plan is approved or changed, its fix branch is created, feedback with another platform opens or settles, it is implemented, enters QA, is merged, reopened or deployed, it goes back to diagnosis, it goes back to the backlog unworked, it ends without a code change, it gets a tracker reference, it turns out to be a proposal, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
 ---
 
 # Bug handoff
@@ -27,6 +27,7 @@ For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`event: new
 |---|---|---|
 | `new` | A bug report arrives (email, Jira issue, user) and no entry exists. | `severity`; `report_date` if not today; `refs` for several references; `sources`; `facts` |
 | `picked` | The user picks a `created` bug to work on. | — |
+| `unpicked` | From `diagnosis` or `plan` back to `created`, on the user's word: the bug was picked but nobody worked on it yet, so it returns to the backlog. Documents and branch stay. | — |
 | `diagnosis-done` | The diagnosis is settled in the session. | `severity` (definitive); `facts` |
 | `planning-started` | The user explicitly starts planning the fix. | — |
 | `plan-approved` | The user approves the plan (ExitPlanMode accepted). | `plan_file`; `platforms`; `branch` if it exists |
@@ -48,6 +49,10 @@ Severity: `critical` (a critical flow is blocked in production, e.g. payments, o
 Fields: `platforms` are the other platforms the plan touches (the keys of `platforms` in `.claude/backoffice.json`); `sources` are files, tracker keys, email subject/sender/date or thread hints; `facts` hold only what the transcript cannot show (a decision taken outside the session, a PR state). Before a substantial `amend` of a non-deliverable document (deployment plan, procedure), get the user's approval and say so in `facts`.
 
 Sync: when the user asks to refresh the backlog, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bm.py" sync` and relay its changes and attention lines. Sync never sets `merged` or `deployed`; ask the user.
+
+## Queue
+
+The BM queue belongs to no session: an item keeps the conversation that submitted it, and any session's end of turn may launch it once that turn is over. Never edit `.backoffice/queue.json` or call `bmqueue`; the guard denies it. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bm.py" queue` lists open BM work and flags stuck items (startup and `sync` report them too). A stuck item is the user's call, never yours: tell the user, and only on their explicit order run `bm.py queue requeue <ids>` (dispatch again; with no source conversation the agent works from the facts only) or `bm.py queue drop <ids> --note "<why>"` (close without work). Both ask the user for approval.
 
 ## Agents
 

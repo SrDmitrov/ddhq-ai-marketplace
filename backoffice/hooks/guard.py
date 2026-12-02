@@ -2,10 +2,11 @@
 
 - backoffice-manager agents: Write/Edit only inside the entry folders of the items they started with `bm.py packet`;
   Bash only for the BM subcommands of bm.py. Fails closed.
-- Main session and other agents: backlog.csv is written by bm.py only (deny writes, reads pass); entry documents
-  belong to the BM (ask); `<entry>/qa/...` (QA evidence and results.json) is free. Fails open.
-- Exact bm.py calls (BM subcommands for agents; submit with a quoted heredoc, sync, validate, qa-report for the
-  main session) are allowed here, so projects need no Bash permission rule for them.
+- Main session and other agents: backlog.csv and the queue are written by bm.py only (deny writes, reads pass);
+  entry documents belong to the BM (ask); `<entry>/qa/...` (QA evidence and results.json) is free. Fails open.
+- Exact bm.py calls (BM subcommands for agents; submit with a quoted heredoc, sync, validate, qa-report, queue for
+  the main session) are allowed here, so projects need no Bash permission rule for them. `queue requeue|drop` is the
+  user's override of stuck BM work: always asked, so only the user can approve it, never an agent or another session.
 """
 import os
 import re
@@ -20,18 +21,28 @@ from config import CHECKPOINT, CLOSURE
 
 BM_PY = r"^\s*(?:/usr/bin/)?python3?\s+[\"']?%s/scripts/bm\.py[\"']?\s+" % re.escape(PLUGIN_ROOT)
 BM_BASH = re.compile(BM_PY + r"(packet|digest|images|evidence|next-annex|validate)\b([^;&|<>`$()\n]*)$")
-MAIN_BASH = re.compile(BM_PY + r"(sync|validate|qa-report)\b[^;&|<>`$()\n]*$")
+MAIN_BASH = re.compile(BM_PY + r"(?:(?:sync|validate|qa-report)\b[^;&|<>`$()\n]*|queue(?:\s+list)?\s*)$")
+OVERRIDE = re.compile(BM_PY + r"queue\s+(requeue|drop)\b[^;&|<>`$()\n]*$")
 SUBMIT = re.compile(BM_PY + r"submit\s+<<\s*'([A-Za-z_]+)'\s*$")
 _SEG = r"[^;&|\n]*"  # rest of one simple command
-_CSV = r"[\"']?[^\s;&|<>\"']*backlog\.csv\b"
-# Writes that target backlog.csv: redirect into it, in-place edit, tee into it, mv/rm of it, cp onto it.
-# Reads (cat, head, `2>/dev/null`, cp/tee of it elsewhere) pass.
-CSV_WRITE = re.compile(
-    r">>?\|?\s*" + _CSV
-    + r"|\b(?:sed|perl)\b" + _SEG + r"(?:\s-[A-Za-z]*i|--in-place)" + _SEG + r"backlog\.csv"
-    + r"|\b(?:sed|perl)\b" + _SEG + r"backlog\.csv" + _SEG + r"(?:\s-[A-Za-z]*i|--in-place)"
-    + r"|\b(?:tee|mv|rm|truncate)\s" + _SEG + r"backlog\.csv"
-    + r"|\bcp\s" + _SEG + r"backlog\.csv[\"']?\s*(?:$|[;&|\n])")
+
+
+def _write_re(name):
+    """Shell writes that target the file `name` (a regex): redirect into it, in-place edit, tee into it, mv/rm of it,
+    cp onto it. Reads (cat, head, `2>/dev/null`, cp/tee of it elsewhere) pass."""
+    target = r"[\"']?[^\s;&|<>\"']*" + name + r"\b"
+    return re.compile(
+        r">>?\|?\s*" + target
+        + r"|\b(?:sed|perl)\b" + _SEG + r"(?:\s-[A-Za-z]*i|--in-place)" + _SEG + name
+        + r"|\b(?:sed|perl)\b" + _SEG + name + _SEG + r"(?:\s-[A-Za-z]*i|--in-place)"
+        + r"|\b(?:tee|mv|rm|truncate)\s" + _SEG + name
+        + r"|\bcp\s" + _SEG + name + r"[\"']?\s*(?:$|[;&|\n])")
+
+
+CSV_WRITE = _write_re(r"backlog\.csv")
+QUEUE_WRITE = _write_re(r"queue\.json")
+QUEUE_REFUSAL = ("The BM queue is written by bm.py only. To see it run `bm.py queue`; a stuck item is the user's call: "
+                 "tell them, and on their order run `bm.py queue requeue|drop <ids>`.")
 
 
 def _inside(path, folder):
@@ -100,12 +111,19 @@ def main_rules(event, project):
         command = inp.get("command") or ""
         if _main_command(command):
             return pre_tool("allow", "backoffice bm.py command")
+        if OVERRIDE.match(command):
+            return pre_tool("ask", "Backoffice override of BM work: approve only if you asked for it.")
+        if "bm.py" not in command and (("bmqueue" in command and re.search(r"\bpython", command))
+                                    or QUEUE_WRITE.search(command)):
+            return pre_tool("deny", QUEUE_REFUSAL)
         if "backlog.csv" in command and "bm.py" not in command and CSV_WRITE.search(command):
             return pre_tool("deny", "Writing backlog.csv is reserved to bm.py: submit the event with the backoffice "
                                     "bug-handoff or proposal-handoff skill. Reading it is allowed: use the Read tool "
                                     "or a command that does not write to it.")
         return None
     path = _real(project, inp.get("file_path") or "")
+    if path == os.path.realpath(project.state_path("queue.json")):
+        return pre_tool("deny", QUEUE_REFUSAL)
     for kind in project.kinds:
         root = os.path.realpath(project.root(kind))
         if not _inside(path, root) or path == root:
