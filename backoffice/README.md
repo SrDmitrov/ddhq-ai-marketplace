@@ -24,11 +24,11 @@ SubagentStop gate ── checks report + documents; commits checkpoint, last_upd
 
 ## Events
 
-Row events (script only): `picked`, `planning-started` (bugs), `implementation-started`, `feedback-opened`, `feedback-settled`, `tech-priority-set`, `tech-priority-cleared`, `qa-started`, `merged`, `reopened`, `deployed`, `closed`, `rename`, `reclassify`, `sync`.
+Row events (script only): `picked`, `planning-started` (bugs), `implementation-started`, `feedback-opened`, `feedback-settled`, `tech-priority-set`, `tech-priority-cleared`, `qa-started`, `merged`, `reopened`, `back-to-diagnosis` (bugs) / `back-to-analysis` (proposals), `deployed`, `closed`, `rename`, `reclassify`, `sync`.
 
 Document events (row part by the script, documents by a BM): `new`, `diagnosis-done` (bugs) / `analysis-done` (proposals), `plan-approved`, `plan-changed`, `implemented`, `amend`.
 
-Transitions, required fields and board columns live in [kinds.json](kinds.json). Lifecycle: `implementation` -> `qa` -> `merged` -> `deployed`. `merged` is allowed only from `qa`; `qa-started` also moves a merged entry back to `qa` after a late bug, and `reopened` goes from `qa` or `merged` to `implementation`. `closed` ends an entry without a code change (`already-fixed`, `not-reproducible`, `duplicate`, `wont-fix`) and writes `closure.md`; it is allowed from `created`, `diagnosis` and `plan` (bugs) or `created` and `analysis` (proposals).
+Transitions, required fields and board columns live in [kinds.json](kinds.json). Lifecycle: `implementation` -> `qa` -> `merged` -> `deployed`. `merged` is allowed only from `qa`; `qa-started` also moves a merged entry back to `qa` after a late bug, and `reopened` goes from `qa` or `merged` to `implementation`. `back-to-diagnosis` (bugs) / `back-to-analysis` (proposals) moves an `implementation` or `qa` entry back to `diagnosis` / `analysis` and keeps its branch, so it goes through the protocol again. `closed` ends an entry without a code change (`already-fixed`, `not-reproducible`, `duplicate`, `wont-fix`) and writes `closure.md`; it is allowed from `created`, `diagnosis` and `plan` (bugs) or `created` and `analysis` (proposals).
 
 ## Setup in a project
 

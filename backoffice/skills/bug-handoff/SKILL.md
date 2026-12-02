@@ -1,6 +1,6 @@
 ---
 name: bug-handoff
-description: Record a bug event in the backoffice (the bugs folder and its backlog). Use when a bug is reported, picked, diagnosed, its planning starts, its plan is approved or changed, its fix branch is created, feedback with another platform opens or settles, it is implemented, enters QA, is merged, reopened or deployed, it ends without a code change, it gets a tracker reference, it turns out to be a proposal, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
+description: Record a bug event in the backoffice (the bugs folder and its backlog). Use when a bug is reported, picked, diagnosed, its planning starts, its plan is approved or changed, its fix branch is created, feedback with another platform opens or settles, it is implemented, enters QA, is merged, reopened or deployed, it goes back to diagnosis, it ends without a code change, it gets a tracker reference, it turns out to be a proposal, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
 ---
 
 # Bug handoff
@@ -37,6 +37,7 @@ For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`event: new
 | `implemented` | The implementation is complete, tested and committed. | `facts` (branch, commits, verification) |
 | `qa-started` | Implementation is ready for QA, or a merged entry needs QA again after a late bug. Run the `qa` skill. | — |
 | `merged` / `reopened` / `deployed` | The PR is merged into the integration branch, after QA / from `qa` or `merged`; from `qa` only on the user's word, or for a finding that needs re-planning (then `plan-changed` with an annex) / the fix runs in production. | — |
+| `back-to-diagnosis` | From `implementation` or `qa`, on the user's word: work started before the protocol, or a finding invalidates the diagnosis, not only the plan. The branch stays recorded. Then follow the protocol again: `diagnosis-done`, `plan-approved` (rewrites `plan.md`). | — |
 | `closed` | The bug ends without a code change, from `created`, `diagnosis` or `plan`. | `reason`: `already-fixed`, `not-reproducible`, `duplicate` or `wont-fix`; `note` (e.g. the fixing commit or the duplicated entry) |
 | `rename` | The entry gets a tracker reference. | `refs` |
 | `reclassify` | The bug is really a proposal. | `to: proposals`; `priority` if known |

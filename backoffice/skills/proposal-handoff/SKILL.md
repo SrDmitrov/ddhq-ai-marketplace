@@ -1,6 +1,6 @@
 ---
 name: proposal-handoff
-description: Record a proposal (feature or change request) event in the backoffice (the proposals folder, `features` by default, and its backlog). Use when a proposal is requested, picked, analysed, its plan is approved or changed, its branch is created, feedback with another platform opens or settles, it is implemented, enters QA, is merged, reopened or deployed, it is dropped without a code change, it gets a tracker reference, it turns out to be a bug, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
+description: Record a proposal (feature or change request) event in the backoffice (the proposals folder, `features` by default, and its backlog). Use when a proposal is requested, picked, analysed, its plan is approved or changed, its branch is created, feedback with another platform opens or settles, it is implemented, enters QA, is merged, reopened or deployed, it goes back to analysis, it is dropped without a code change, it gets a tracker reference, it turns out to be a bug, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
 ---
 
 # Proposal handoff
@@ -36,6 +36,7 @@ For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`event: new
 | `implemented` | The implementation is complete, tested and committed. | `facts` (branch, commits, adjustments, pending work on other platforms) |
 | `qa-started` | Implementation is ready for QA, or a merged entry needs QA again after a late bug. Run the `qa` skill. | — |
 | `merged` / `reopened` / `deployed` | The PR is merged into the integration branch, after QA / from `qa` or `merged`; from `qa` only on the user's word, or for a finding that needs re-planning (then `plan-changed` with an annex) / the change runs in production. | — |
+| `back-to-analysis` | From `implementation` or `qa`, on the user's word: work started before the protocol, or a finding invalidates the analysis, not only the plan. The branch stays recorded. Then follow the protocol again: `analysis-done`, `plan-approved` (rewrites `plan.md`). | — |
 | `closed` | The proposal ends without a code change, from `created` or `analysis`. | `reason`: `already-fixed`, `not-reproducible`, `duplicate` or `wont-fix`; `note` |
 | `rename` | The entry gets a tracker reference. | `refs` |
 | `reclassify` | The proposal is really a bug. | `to: bugs`; `severity` (required) |
