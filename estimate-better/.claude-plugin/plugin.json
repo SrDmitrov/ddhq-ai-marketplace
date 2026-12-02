@@ -1,0 +1,9 @@
+{
+  "name": "estimate-better",
+  "version": "0.1.0-beta.1",
+  "license": "GPL-3.0-only",
+  "description": "Estimation knowledge for AI agents: a generic method for effort estimates of tickets, bugs and plans, with anchored size scales per domain.",
+  "author": {
+    "name": "Dominik Dimitrov"
+  }
+}

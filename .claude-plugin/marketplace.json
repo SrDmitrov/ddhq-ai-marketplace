@@ -33,6 +33,11 @@
       "name": "chat-replay",
       "source": "./chat-replay",
       "description": "Turns a Claude Code /export into an animated terminal replay, published as an artifact or a standalone HTML page."
+    },
+    {
+      "name": "estimate-better",
+      "source": "./estimate-better",
+      "description": "Estimation knowledge for AI agents: a generic method for effort estimates of tickets, bugs and plans, with anchored size scales per domain."
     }
   ]
 }
