@@ -1,6 +1,9 @@
 """PostToolUse (Bash): log `bm.py submit` and `sync` results, and give the items a submit just queued their
 session and transcript. The transcript path never passes through the model, so plugins that mask session ids
 cannot break it.
+
+Stamping keys on the `queued <id>` lines of the output, not on the command text: a submit run through a shell
+variable (`python3 $BM submit`) or a loop must still be stamped. Only items still without a session are touched.
 """
 import json
 import re
@@ -17,17 +20,17 @@ COMMAND = re.compile(r"bm\.py[\"']?\s+(submit|sync)\b")
 
 def main():
     event = read_event()
+    response = event.get("tool_response")
+    text = response.get("stdout", "") if isinstance(response, dict) else str(response or "")
+    ids = set(QUEUED.findall(text))
     found = COMMAND.search((event.get("tool_input") or {}).get("command") or "")
-    if not found:
+    if not found and not ids:
         return
     project = project_for(event)
     if not project:
         return
-    response = event.get("tool_response")
-    text = response.get("stdout", "") if isinstance(response, dict) else str(response or "")
-    ids = set(QUEUED.findall(text))
-    bmlog.log(project, event, found.group(1), output=bmlog.cap(text, 3000), refused=text.startswith("refused"),
-              queued=sorted(ids))
+    bmlog.log(project, event, found.group(1) if found else "submit", output=bmlog.cap(text, 3000),
+              refused=text.startswith("refused"), queued=sorted(ids))
     if not ids:
         return
 

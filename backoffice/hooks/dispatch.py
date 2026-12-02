@@ -4,6 +4,10 @@ Blocks the stop with the exact Agent calls to make: one agent per entry, its ite
 transcript is complete by then, so the BM digest includes the conclusion that settled the phase. Plan nudges with no
 plan event submitted yet are repeated here once. A continuation (stop_hook_active) still dispatches items queued
 during it, but repeats no nudge, so the hook cannot loop.
+
+Orphans (queued items the stamp hook missed, so with no session) are adopted here: with this session's transcript
+when it shows the `queued <id>` line, so the submit happened here; otherwise only once stale, with no transcript,
+since another session may still stamp it and the BM must not digest the wrong conversation.
 """
 import sys
 from datetime import datetime, timedelta, timezone
@@ -25,6 +29,22 @@ def _stale(item):
     return datetime.now(timezone.utc) - updated > REDISPATCH_AFTER
 
 
+def _orphan(item):
+    return not item.get("session_id") and item.get("status") == "queued"
+
+
+def _submitted_here(path, ids):
+    """The ids whose `queued <id>` line appears in the transcript at path."""
+    if not ids:
+        return set()
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    except (OSError, TypeError):
+        return set()
+    return {i for i in ids if "queued " + i in text}
+
+
 def main():
     event = read_event()
     if event.get("agent_type"):
@@ -34,9 +54,15 @@ def main():
     if not project or not session:
         return
 
+    transcript_path = event.get("transcript_path")
+    here = _submitted_here(transcript_path, {i["id"] for i in bmqueue.load(project) if _orphan(i)})
+
     def take(items):
         picked = []
         for item in items:
+            if _orphan(item) and (item["id"] in here or _stale(item)):
+                item["session_id"] = session
+                item["transcript"] = transcript_path if item["id"] in here else None
             if item.get("session_id") != session:
                 continue
             if item["status"] == "queued" or (item["status"] == "dispatched" and _stale(item)):
