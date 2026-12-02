@@ -1,9 +1,11 @@
 #!/bin/sh
 # statusline-command.sh — multi-line dashboard for Claude Code
-# Layout:
-#   ╭─ ⎇ <branch>
-#   ├─ ✉ <name> [<ref>]   # <uuid>
-#   ╰─ ✦ <model> [effort]
+# Layout (branch and model are colored background pills):
+#   ╭─ ⎇ <branch>          red: main/master; orange: release/*, hotfix/*;
+#                          plain (no pill): bugfix/*, feature/*, featurette/*;
+#                          sky blue: name contains "develop"; green: anything else
+#   ├─ ✦ <model> [effort]  color by family: fable, opus, sonnet, haiku, else grey
+#   ╰─ ✉ <name> [<ref>]  # <uuid>
 #   (blank line)
 #   [bar] <pct>% (<cur>k/<N>k tokens)  CACHE hit ↓<n>% write ↑<n>k
 #   [bar] <pct>% used (resets at <HH:MM>)
@@ -111,18 +113,41 @@ if [ -n "$peer_sock" ]; then
 fi
 short_id=$(printf '%s' "$session_id" | cut -c1-8)
 
-# Collect the tree rows (colored) as positional parameters
+# Collect the tree rows as positional parameters. Branch and model are "pills":
+# padded text on a 256-color background (pill BG FG TEXT).
+pill() {
+  printf '\033[48;5;%s;38;5;%sm %s \033[0m' "$1" "$2" "$3"
+}
+# Prefix rules come before *develop*, so feature/develop-x stays plain
+case "$branch" in
+  main|master)                         branch_bg=124 ;;  # red: default branch
+  release/*|hotfix/*)                  branch_bg=130 ;;  # orange
+  bugfix/*|feature/*|featurette/*)     branch_bg=""  ;;  # no pill: work branch
+  *develop*)                           branch_bg=32  ;;  # sky blue
+  *)                                   branch_bg=28  ;;  # green
+esac
+case "$model_id" in
+  *fable*)  model_bg=90  ;;  # purple
+  *opus*)   model_bg=166 ;;  # orange
+  *sonnet*) model_bg=30  ;;  # teal
+  *haiku*)  model_bg=65  ;;  # sage green
+  *)        model_bg=238 ;;  # grey: unknown model
+esac
 set --
-[ -n "$branch" ] && set -- "$@" "$(printf '\033[0;32m⎇ %s\033[0m' "$branch")"
+if [ -n "$branch_bg" ]; then
+  set -- "$@" "$(pill "$branch_bg" 231 "⎇ $branch")"
+elif [ -n "$branch" ]; then
+  set -- "$@" "$(printf '\033[0;97m⎇ %s\033[0m' "$branch")"
+fi
+[ -n "$model_plain" ] && set -- "$@" "$(pill "$model_bg" 231 "✦ $model_plain")"
 session_row=""
 [ -n "$peer_name" ] && session_row=$(printf '\033[0;97m✉ %s\033[0m' "$peer_name")
 [ -n "$peer_ref" ] && session_row="${session_row}$(printf ' \033[90m[%s]\033[0m' "$peer_ref")"
 if [ -n "$short_id" ]; then
-  [ -n "$session_row" ] && session_row="${session_row}   "
+  [ -n "$session_row" ] && session_row="${session_row}  "
   session_row="${session_row}$(printf '\033[90m# %s\033[0m' "$short_id")"
 fi
 [ -n "$session_row" ] && set -- "$@" "$session_row"
-[ -n "$model_plain" ] && set -- "$@" "$(printf '\033[0;36m✦ %s\033[0m' "$model_plain")"
 
 # Print them with tree corners: ╭─ first, ├─ middle, ╰─ last (─── when alone)
 tree_n=$#
