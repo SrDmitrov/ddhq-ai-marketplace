@@ -78,7 +78,8 @@ def bm_rules(event, kind, project):
         return pre_tool("deny", "%s is written by bm.py, not by agents." % name)
     if any(_inside(path, f) for f in folders):
         return None
-    return pre_tool("deny", "This agent may write only inside %s." % ", ".join(folders))
+    return pre_tool("deny", "This agent may write only inside %s. An entry renamed while you work moves its "
+                            "folder: write in the new one." % ", ".join(folders))
 
 
 def _main_command(command):

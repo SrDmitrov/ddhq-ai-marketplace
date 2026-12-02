@@ -367,7 +367,6 @@ def submit_rename(project, kind, ev, name, folder, packet):
     new_name = "%s_%s" % (backlog.folder_prefix(project, refs), title)
     if new_name == name:
         raise Refused("%s already matches refs %s" % (name, refs))
-    _refuse_if_busy(project, name)
     out = Change()
     with backlog.locked(project, [kind]):
         rows, i = _load_row(project, kind, name)
@@ -381,7 +380,16 @@ def submit_rename(project, kind, ev, name, folder, packet):
         os.rename(folder, target)
         rows[i] = row
         backlog.write(project, kind, rows)
+
+        def follow(items):
+            moved = [i for i in items if i.get("entry") == name and i.get("status") in bmqueue.OPEN]
+            for item in moved:
+                item["entry"] = new_name
+            return len(moved)
+        moved = bmqueue.update(project, follow)
     out.note("folder %s → %s" % (name, new_name))
+    if moved:
+        out.note("%d open BM item(s) now point to %s" % (moved, new_name))
     out.note("links updated in %d documents" % rewrite_links(project, name, new_name))
     return ["%s · %s · rename" % (kind, new_name)] + out.lines
 

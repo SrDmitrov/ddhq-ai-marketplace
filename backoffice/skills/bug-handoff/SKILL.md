@@ -39,7 +39,7 @@ For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`event: new
 | `merged` / `reopened` / `deployed` | The PR is merged into the integration branch, after QA / from `qa` or `merged`; from `qa` only on the user's word, or for a finding that needs re-planning (then `plan-changed` with an annex) / the fix runs in production. | — |
 | `back-to-diagnosis` | From `implementation` or `qa`, on the user's word: work started before the protocol, or a finding invalidates the diagnosis, not only the plan. The branch stays recorded. Then follow the protocol again: `diagnosis-done`, `plan-approved` (rewrites `plan.md`). | — |
 | `closed` | The bug ends without a code change, from `created`, `diagnosis` or `plan`. | `reason`: `already-fixed`, `not-reproducible`, `duplicate` or `wont-fix`; `note` (e.g. the fixing commit or the duplicated entry) |
-| `rename` | The entry gets a tracker reference. | `refs` |
+| `rename` | The entry gets a tracker reference. Allowed at any status, also while BM work is open. | `refs` |
 | `reclassify` | The bug is really a proposal. | `to: proposals`; `priority` if known |
 | `amend` | Late facts or corrections for existing documents. | `docs` (file names); `facts` |
 

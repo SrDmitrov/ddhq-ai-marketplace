@@ -38,7 +38,7 @@ For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`event: new
 | `merged` / `reopened` / `deployed` | The PR is merged into the integration branch, after QA / from `qa` or `merged`; from `qa` only on the user's word, or for a finding that needs re-planning (then `plan-changed` with an annex) / the change runs in production. | — |
 | `back-to-analysis` | From `implementation` or `qa`, on the user's word: work started before the protocol, or a finding invalidates the analysis, not only the plan. The branch stays recorded. Then follow the protocol again: `analysis-done`, `plan-approved` (rewrites `plan.md`). | — |
 | `closed` | The proposal ends without a code change, from `created` or `analysis`. | `reason`: `already-fixed`, `not-reproducible`, `duplicate` or `wont-fix`; `note` |
-| `rename` | The entry gets a tracker reference. | `refs` |
+| `rename` | The entry gets a tracker reference. Allowed at any status, also while BM work is open. | `refs` |
 | `reclassify` | The proposal is really a bug. | `to: bugs`; `severity` (required) |
 | `amend` | Late facts or corrections for existing documents. | `docs` (file names); `facts` |
 
