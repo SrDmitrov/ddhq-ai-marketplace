@@ -25,6 +25,8 @@ Bug or proposal: a tracker's issue type is a hint (Bug: bug; Story, Epic or Feat
 
 Sources: the agents read only the MCP tools that setup enabled (`agent_tools` in `.claude/backoffice.json`); otherwise they take a source from the transcript. Before `new` or `amend` from a tracker issue or an email they cannot read, read the whole item in the session (the issue description, the email body).
 
+Screenshots: save them into the screenshot folder (`screenshots_dir`, `screenshots/` by default) and leave them there. Never copy them into an entry yourself: the BM moves those the session took for the entry into `evidences/` on the entry's next document event. When the transcript does not say what a screenshot shows, say it in `facts`. QA screenshots are the exception: the `qa` skill files them.
+
 ## Events
 
 | Event | When | Fields |

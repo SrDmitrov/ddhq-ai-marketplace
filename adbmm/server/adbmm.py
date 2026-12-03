@@ -57,6 +57,7 @@ Dependencies:
 - A selector tap/long_press takes its own fresh UI dump: no get_state needed first.
 - Coordinates are device pixels: image coords x scale, or `center` from get_state/ui_tree.
 - screenshot refuses when credential fields are visible: use screenshot_masked.
+- screenshot needs save_as (caller names the file; saved under screenshots/, move it where needed) or view_only=True.
 - A tap result reports `pkg`: verify it is the target app, not a launcher or other app.
 
 Edge cases:
@@ -131,6 +132,7 @@ SCREEN_TEXT_MODES = {"optimal": (10, MAX_LABEL_CHARS), "full": (20, None)}
 MERGE_SCROLLABLE_MAX_PARTS = 3
 PROJECT_ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).resolve()
 SCREENSHOTS_DIR = PROJECT_ROOT / "screenshots"
+SCREENSHOT_FORMATS = ("png", "jpg")
 # Only debug install tasks are reachable, so release/signing tasks cannot run.
 BUILD_VARIANT_RE = re.compile(r"^[a-z][A-Za-z0-9]*Debug$|^debug$")
 BUILD_MODULE_RE = re.compile(r"^[A-Za-z0-9_-]+(:[A-Za-z0-9_-]+)*$")
@@ -955,13 +957,24 @@ def _downscale_png(png_bytes: bytes, scale: int) -> tuple[bytes, int, int]:
         return out.getvalue(), width, height
 
 
-def _validate_save_as(save_as: str) -> Path:
+def _encode_image(png_bytes: bytes, image_format: str) -> bytes:
+    """Re-encode the PNG as JPEG for format "jpg"; PNG passes through."""
+    if image_format == "png":
+        return png_bytes
+    with PILImage.open(io.BytesIO(png_bytes)) as img:
+        out = io.BytesIO()
+        img.convert("RGB").save(out, format="JPEG", quality=90)
+        return out.getvalue()
+
+
+def _validate_save_as(save_as: str, image_format: str = "png") -> Path:
     """save_as is the only host-write primitive in this server (C3)."""
     if not SAVE_AS_RE.match(save_as) or ".." in save_as or "/" in save_as or "\\" in save_as:
         raise ValueError(
             "Invalid save_as; allowed: letters, digits, '.', '_', '-' (max 64 chars), no separators."
         )
-    filename = save_as if save_as.lower().endswith(".png") else f"{save_as}.png"
+    extension = f".{image_format}"
+    filename = save_as if save_as.lower().endswith(extension) else f"{save_as}{extension}"
     SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
     resolved_dir = SCREENSHOTS_DIR.resolve()
     target = (SCREENSHOTS_DIR / filename).resolve()
@@ -1746,9 +1759,24 @@ def _screen_text(nodes: list[dict], max_entries: int, max_chars: int | None) -> 
 
 
 async def _screenshot_impl(
-    device: str | None, save_as: str | None, scale: int, mask_sensitive: bool
+    device: str | None,
+    save_as: str | None,
+    image_format: str,
+    view_only: bool,
+    scale: int,
+    mask_sensitive: bool,
 ) -> list:
     """Shared capture path for screenshot / screenshot_masked."""
+    if image_format not in SCREENSHOT_FORMATS:
+        raise ValueError(f"Invalid format {image_format!r}; allowed: png, jpg.")
+    if view_only and save_as is not None:
+        raise ValueError("Pass either save_as or view_only=True, not both.")
+    if not view_only and save_as is None:
+        raise ValueError(
+            "No file name: pass save_as (the caller names the file), "
+            "or view_only=True for an inline view that saves nothing."
+        )
+    target = None if view_only else _validate_save_as(save_as, image_format)
     serial = await _resolve_device(device)
 
     # Inspect the hierarchy first so a credential on screen is known before pixels are returned.
@@ -1774,40 +1802,56 @@ async def _screenshot_impl(
 
     scale = max(1, min(4, scale))
     png_bytes, device_width, device_height = _downscale_png(png_bytes, scale)
-
-    if save_as is not None:
-        target = _validate_save_as(save_as)
-        with open(target, "wb") as f:
-            f.write(png_bytes)
+    image_bytes = _encode_image(png_bytes, image_format)
 
     note = f"scale={scale} · device = image × {scale} · device {device_width}x{device_height}"
-    return [Image(data=png_bytes, format="png"), note]
+    if target is not None:
+        with open(target, "wb") as f:
+            f.write(image_bytes)
+        note += f" · saved {target} (move it where it is needed)"
+    return [Image(data=image_bytes, format="png" if image_format == "png" else "jpeg"), note]
 
 
 @mcp.tool()
 @_tracked
-async def screenshot(device: str | None = None, save_as: str | None = None, scale: int = 2) -> list:
-    """Orientative screenshot, downscaled by integer `scale` (1-4, default 2: 1080x2400 -> 540x1200).
+async def screenshot(
+    device: str | None = None,
+    save_as: str | None = None,
+    format: str = "png",
+    view_only: bool = False,
+    scale: int = 2,
+) -> list:
+    """Screenshot, downscaled by integer `scale` (1-4, default 2: 1080x2400 -> 540x1200).
 
+    Pass save_as (file name, chosen by the caller) to save it to screenshots/<save_as>.<format>
+    at the project root; refuses silent overwrite. Move the saved file where it is needed
+    (e.g. a backoffice evidence folder). format: png (default) or jpg. view_only=True returns
+    an orientative inline view and saves nothing. Neither save_as nor view_only: error.
     Prefer get_state for text. Returns the image plus a note with the scale and device size;
     device coords = image coords x scale. Refuses if a credential field is visible; use
-    screenshot_masked then. Optionally persists to screenshots/<save_as>.png (refuses silent
-    overwrite). Errors raise (rather than returning a string) because the return type is fixed.
+    screenshot_masked then. Errors raise (rather than returning a string) because the return
+    type is fixed.
     """
-    return await _screenshot_impl(device, save_as, scale, mask_sensitive=False)
+    return await _screenshot_impl(device, save_as, format, view_only, scale, mask_sensitive=False)
 
 
 @mcp.tool()
 @_tracked
-async def screenshot_masked(device: str | None = None, save_as: str | None = None, scale: int = 2) -> list:
+async def screenshot_masked(
+    device: str | None = None,
+    save_as: str | None = None,
+    format: str = "png",
+    view_only: bool = False,
+    scale: int = 2,
+) -> list:
     """Capture the screen with every credential field blacked out. Requires user approval.
 
-    Use only after screenshot refused. Sensitive regions are filled with opaque rectangles at
-    full resolution before downscaling (same `scale` semantics as screenshot); a filled rect
-    cannot be recovered the way a blur can. Keep this tool OUT of the permission allowlist —
-    the approval prompt is the consent step.
+    Use only after screenshot refused. save_as, format, view_only and scale work as in
+    screenshot. Sensitive regions are filled with opaque rectangles at full resolution before
+    downscaling; a filled rect cannot be recovered the way a blur can. Keep this tool OUT of
+    the permission allowlist — the approval prompt is the consent step.
     """
-    return await _screenshot_impl(device, save_as, scale, mask_sensitive=True)
+    return await _screenshot_impl(device, save_as, format, view_only, scale, mask_sensitive=True)
 
 
 @mcp.tool()

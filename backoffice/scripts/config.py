@@ -24,6 +24,7 @@ DEFAULTS = {
     "home_platform": "",
     "platforms": {},
     "agent_tools": [],
+    "screenshots_dir": "screenshots",
     "finish_after_hours": 48,
     "stale_after_days": 7,
     "board_port": 0,
@@ -108,6 +109,13 @@ class Project:
         path = os.path.join(self.state, *parts)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         return path
+
+    def screenshot_dirs(self, cwds=()):
+        """The `screenshots_dir` folders to collect screenshots from: under the main checkout and under the checkout
+        of each given session cwd (a worktree session saves into its own)."""
+        bases = [self.checkout] + [_git(["rev-parse", "--show-toplevel"], c) or c for c in cwds if c and os.path.isdir(c)]
+        dirs = [os.path.realpath(os.path.join(b, self.cfg["screenshots_dir"])) for b in bases]
+        return [d for i, d in enumerate(dirs) if d not in dirs[:i]]
 
     def template(self, name):
         return os.path.join(PLUGIN_ROOT, "templates", self.cfg["language"], name)

@@ -9,7 +9,7 @@ Main session:
   bm.py queue             list open BM work, with stuck items flagged
   bm.py queue requeue IDS | drop IDS [--note TEXT]   user override (the guard asks the user)
 BM agent (queued items, one entry per agent):
-  bm.py packet IDS | digest IDS | images IDS [--only 3,4] | evidence ID SRC [NAME] | next-annex ID PLATFORM
+  bm.py packet IDS | digest IDS | images IDS [--only 3,4] | evidence ID SRC STAGE/NAME | next-annex ID PLATFORM
   bm.py next-feedback ID PLATFORM
 
 Exit 0 on success, 1 on a refused packet or validation errors, 2 on a configuration error.
@@ -36,6 +36,7 @@ FIELDS = ("kind", "entry", "new", "event", "refs", "severity", "priority", "repo
 MULTILINE = ("facts", "note")
 DOC_FIELDS = ("plan_file", "sources", "facts")
 NONE_VALUES = ("", "none", "-")
+IMAGE_EXT = (".png", ".jpg", ".jpeg")
 QA_MERGED = {"implementation": "without QA: run QA, then submit merged",
              "qa": "while in QA: submit merged when QA is done"}
 
@@ -398,6 +399,7 @@ def submit_rename(project, kind, ev, name, folder, packet):
         out.set(row, "last_update", today())
         validate_row(project, kind, row)
         os.rename(folder, target)
+        renamed = _rename_screenshots(target, _stem(project, name), _stem(project, new_name))
         rows[i] = row
         backlog.write(project, kind, rows)
 
@@ -411,7 +413,29 @@ def submit_rename(project, kind, ev, name, folder, packet):
     if moved:
         out.note("%d open BM item(s) now point to %s" % (moved, new_name))
     out.note("links updated in %d documents" % rewrite_links(project, name, new_name))
+    if renamed:
+        for old, new in renamed:
+            rewrite_links(project, old, new)
+        out.note("%d screenshot(s) renamed to %s_..." % (len(renamed), _stem(project, new_name)))
     return ["%s · %s · rename" % (kind, new_name)] + out.lines
+
+
+def _stem(project, entry):
+    """Screenshot name prefix of an entry: `<refs>_<title>`, or `<title>` while it has no tracker reference."""
+    return backlog.title_of(project, entry) if entry.startswith(project.none + "_") else entry
+
+
+def _rename_screenshots(folder, old, new):
+    """Rename the images under evidences/ named `<old stem>_...` to `<new stem>_...`; return [(old, new)] file names."""
+    done = []
+    for base, dirs, files in os.walk(os.path.join(folder, "evidences")):
+        for name in files:
+            if name.startswith(old + "_") and name.lower().endswith(IMAGE_EXT):
+                new_name = new + name[len(old):]
+                if not os.path.exists(os.path.join(base, new_name)):
+                    os.rename(os.path.join(base, name), os.path.join(base, new_name))
+                    done.append((name, new_name))
+    return done
 
 
 def submit_reclassify(project, kind, ev, name, folder, packet):
@@ -613,9 +637,31 @@ def cmd_packet(project, ids):
             if value:
                 lines.append("  %s: %s" % (key, value.replace("\n", "\n    ")))
     transcript_path, since = _window(project, group, folder)
+    shots = _screenshots(project, group, since)
+    lines.append("screenshots: %s" % ("; ".join(shots) + " (file those the session took for this entry)" if shots
+                                      else "none new"))
     lines.append("transcript: %s" % ("run `digest` (from %s)" % (since or "session start") if transcript_path
                                      else "none; work from the facts and sources only"))
     return lines
+
+
+def _screenshots(project, group, since):
+    """Images in the screenshot folders changed since the window start (all of them without one), oldest first."""
+    start = None
+    if since:
+        try:
+            start = datetime.fromisoformat(since.replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            pass
+    found = []
+    for folder in project.screenshot_dirs([i.get("cwd") for i in group]):
+        if os.path.isdir(folder):
+            for name in os.listdir(folder):
+                path = os.path.join(folder, name)
+                if name.lower().endswith(IMAGE_EXT) and os.path.isfile(path) and \
+                        (start is None or os.path.getmtime(path) >= start):
+                    found.append((os.path.getmtime(path), path))
+    return [p for _, p in sorted(found)]
 
 
 def cmd_digest(project, ids):
@@ -648,18 +694,29 @@ def cmd_images(project, ids, wanted):
 
 
 def cmd_evidence(project, item_id, src, name, replace):
-    folder = _folder(project, _group(project, [item_id])[0])
-    name = name or os.path.basename(src)
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
-        raise Refused("evidence name %r: use letters, digits, dots, hyphens and underscores" % name)
+    """Copy a file into evidences/<stage>/; a file from a screenshot folder is moved, so it is filed only once."""
+    item = _group(project, [item_id])[0]
+    folder = _folder(project, item)
+    stages = project.kinds[item["kind"]]["evidence_stages"]
+    stage, _, base = name.partition("/")
+    if stage not in stages or not base:
+        raise Refused("evidence name %r: give <stage>/<file>, stage one of %s (the stage of the document that links it)"
+                      % (name, ", ".join(stages)))
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", base):
+        raise Refused("evidence name %r: use letters, digits, dots, hyphens and underscores" % base)
+    stem = _stem(project, item["entry"])
+    if base.lower().endswith(IMAGE_EXT) and not base.startswith(stem + "_"):
+        raise Refused("image name %r: name it %s_<screen>[_<state>]%s" % (base, stem, os.path.splitext(base)[1]))
     if not os.path.isfile(src):
         raise Refused("no file %s" % src)
-    target = os.path.join(folder, "evidences", name)
+    target = os.path.join(folder, "evidences", stage, base)
     if os.path.exists(target) and not replace:
         raise Refused("evidences/%s exists; pass --replace to overwrite it" % name)
     os.makedirs(os.path.dirname(target), exist_ok=True)
-    shutil.copyfile(src, target)
-    return ["evidences/%s" % name]
+    real = os.path.realpath(src)
+    shot = any(os.path.dirname(real) == d for d in project.screenshot_dirs([item.get("cwd")]))
+    (shutil.move if shot else shutil.copyfile)(src, target)
+    return ["evidences/%s%s" % (name, " (moved from %s)" % src if shot else "")]
 
 
 def cmd_next_annex(project, item_id, platform):
@@ -786,10 +843,10 @@ def main(argv=None):
     p_img = sub.add_parser("images", help="BM: extract pasted images for the items")
     p_img.add_argument("ids", nargs="+")
     p_img.add_argument("--only", default="", help="comma-separated paste numbers")
-    p_ev = sub.add_parser("evidence", help="BM: copy a file into the entry's evidences/")
+    p_ev = sub.add_parser("evidence", help="BM: copy a file into evidences/<stage>/ (moved from a screenshot folder)")
     p_ev.add_argument("item")
     p_ev.add_argument("src")
-    p_ev.add_argument("name", nargs="?")
+    p_ev.add_argument("name", help="<stage>/<file name>")
     p_ev.add_argument("--replace", action="store_true")
     p_an = sub.add_parser("next-annex", help="BM: next free annex file name")
     p_an.add_argument("item")

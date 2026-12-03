@@ -28,4 +28,4 @@ Writes `analysis.md`: the impact evaluation and technical analysis the session m
 
 ## Evidence
 
-Save the query outputs, pasted images and source excerpts that support the analysis.
+Save the query outputs, pasted images, screenshots and source excerpts that support the analysis.

@@ -28,4 +28,4 @@ Writes `solution_report.md`: what was implemented and verified, transcribed. You
 
 ## Evidence
 
-Save the verification outputs from the session (query outputs, logs, test runs) and source excerpts.
+Save the verification outputs from the session (query outputs, logs, test runs, screenshots of UI checks) and source excerpts.

@@ -6,6 +6,7 @@
     "active": ["diagnosis", "plan", "implementation", "qa"],
     "agent": "backoffice:backoffice-manager-bugs",
     "handoff_skill": "backoffice:bug-handoff",
+    "evidence_stages": ["description", "diagnosis", "implementation"],
     "board": {
       "title": "Bugs",
       "columns": [
@@ -51,6 +52,7 @@
     "active": ["analysis", "implementation", "qa"],
     "agent": "backoffice:backoffice-manager-proposals",
     "handoff_skill": "backoffice:proposal-handoff",
+    "evidence_stages": ["description", "analysis", "implementation"],
     "board": {
       "title": "Proposals",
       "columns": [

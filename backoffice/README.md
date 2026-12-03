@@ -39,10 +39,10 @@ Transitions, required fields and board columns live in [kinds.json](kinds.json).
 ## Setup in a project
 
 1. Install the plugin from the `ddhq-mkpl` marketplace. Until a project has `.claude/backoffice.json`, every hook exits silently.
-2. In the project, run `/backoffice:setup` once. It detects what git can tell (main checkout, branches, tracker keys in branch names, existing backlogs), asks for the rest (platforms, the MCP tools the agents may read, tracker), then:
+2. In the project, run `/backoffice:setup` once. It detects what git can tell (main checkout, branches, tracker keys in branch names, existing backlogs), asks for the rest (platforms, the MCP tools the agents may read, the screenshot folder, tracker), then:
    - writes `.claude/backoffice.json` (commit it: it is project configuration);
    - creates `<docs_root>/bugs/` and `<docs_root>/features/` with an empty `backlog.csv`, or validates an existing backlog;
-   - adds the state folder (`.backoffice/`: queue, locks, logs with full session transcripts) and `.claude/settings.local.json` to `.git/info/exclude`;
+   - adds the state folder (`.backoffice/`: queue, locks, logs with full session transcripts), the screenshot folder (`screenshots/` by default) and `.claude/settings.local.json` to `.git/info/exclude`;
    - merges into `.claude/settings.local.json` what background agents cannot ask for: `Edit` on both kind folders, the MCP tools enabled in `agent_tools`, and the docs root and state folder in `additionalDirectories`.
 
 Run it again to change the configuration; rules the previous configuration produced and no longer needs are removed. `bm.py` calls need no permission rule: the guard hook allows its exact commands and nothing else. The BM agents inherit the session's MCP tools, but the guard lets them call only those in `agent_tools`.
@@ -84,6 +84,8 @@ The `qa` skill (`/backoffice:qa <entries>`) runs QA in the main session, for bug
 - `bm.py qa-report <entry>` validates `results.json` and renders `<entry>/qa_report.html`. The skill publishes it as an artifact and keeps the link in `results.json`.
 - The board shows the `qa` column and lists the files of `qa/` in the entry modal. The HTML report shows as text there; use the artifact link.
 - QA ends in `merged` only when the PR merges. Failures stay in `qa`; `reopened` needs your word or a finding that needs re-planning.
+
+QA screenshots go into `qa/<CASE-ID>/`. Screenshots for the other stages stay in the screenshot folder (`screenshots_dir`, `screenshots/` by default) until the next document event of their entry: the BM moves those the session took for the entry into `evidences/<stage>/` (`description`, `diagnosis` or `analysis`, `implementation`) as `<refs>_<title>_<screen>[_<state>].png` (`<title>_...` while the entry has no reference). `rename` renames them with the folder.
 
 Migration: entries already in `implementation` need `qa-started` before `merged`. `sync` no longer sets `merged`; it prints an attention line when a branch is merged without QA.
 

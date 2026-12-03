@@ -14,7 +14,7 @@
 
 ## Material de referencia
 
-- {{[nombre](evidences/archivo): qué contiene}}
+- {{[nombre](evidences/description/archivo): qué contiene}}
 
 ## Información faltante / inconsistencias
 

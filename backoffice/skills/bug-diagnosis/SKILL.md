@@ -29,4 +29,4 @@ Writes `diagnosis.md`: the diagnosis the session established, transcribed. The s
 
 ## Evidence
 
-Save the query outputs, logs and source excerpts that support the root cause.
+Save the query outputs, logs, screenshots and source excerpts that support the root cause.

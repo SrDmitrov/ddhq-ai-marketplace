@@ -27,12 +27,12 @@ Conventions shared by both backoffice-manager agents. The kind-specific procedur
 | `packet <ids>` | First call. Starts the items; prints the entry folder, row, existing files, events and their fields. |
 | `digest <ids>` | Writes the session digest from the entry's checkpoint on and prints its path. Read the whole file. |
 | `images <ids> [--only 3,4]` | Extracts pasted images to the item's work folder; prints `N<TAB>path<TAB>timestamp<TAB>bytes`. |
-| `evidence <id> <path> [<name>]` | Copies a file (an extracted image, a log) into `evidences/`; prints the relative path to link. |
+| `evidence <id> <path> <stage>/<name>` | Copies a file (an extracted image, a log) into `evidences/<stage>/`; a file from the screenshot folder is moved. Prints the relative path to link. |
 | `next-annex <id> <main\|platform>` | Prints the next free annex file name. |
 | `next-feedback <id> <platform>` | Prints the next free feedback round file name for that platform. |
 | `validate --entry <slug>` | Read-only check of the entry's row and folder. |
 
-Text excerpts (email body, Jira text, query output in the session) go to `evidences/` with Write.
+Text excerpts (email body, Jira text, query output in the session) go to `evidences/<stage>/` with Write.
 
 ## Documents
 
@@ -46,7 +46,10 @@ Text excerpts (email body, Jira text, query output in the session) go to `eviden
 - Dates `YYYY-MM-DD`. Links relative to the entry folder.
 - Existing files: preserve user edits; change only what the new facts require. When the session corrected an earlier conclusion, rewrite that text and say so in the report.
 - Privacy: redact secrets (tokens, passwords, keys) and customer contact data (emails, phones, addresses, end-user names) everywhere, excerpts included. Excerpts keep only content relevant to the entry.
-- Evidence names: lowercase snake_case, with a date prefix when the date matters (e.g. `2026-11-11_checkout_flow.har`). Save evidence only when the file skill's Evidence section asks for it.
+- Evidence folders: `evidences/<stage>/`, the stage of the document that links the file: `description` (`description.md`), `diagnosis` for bugs or `analysis` for proposals, `implementation` (plans, annexes, reports). A feedback round uses the stage of the entry's status: `created` is `description`, a later status after diagnosis or analysis is `implementation`. Files already flat in `evidences/` stay where they are.
+- Image names (screenshots, pasted images): `<stem>_<screen or activity>[_<state or note>].<png|jpg>`, lowercase kebab-case parts. `<stem>` is the entry folder name, or its title alone while the entry has no tracker reference: `SHFY-466_cambio-carrito_replace-cart-dialog_confirm.png`, `cambio-carrito_cart_empty.png`. `evidence` refuses other image names, and a `rename` renames the images with the folder.
+- Other evidence names: lowercase snake_case, with a date prefix when the date matters (e.g. `2026-11-11_checkout_flow.har`). Save evidence only when the file skill's Evidence section asks for it.
+- Screenshots: the packet's `screenshots` line lists the images saved in the project's screenshot folder since the window start. File with `evidence` those the transcript ties to this entry (taken or named for it); leave the others, which belong to other work.
 
 ## External sources
 

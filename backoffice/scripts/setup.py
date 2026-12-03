@@ -5,7 +5,7 @@
   setup.py apply    read the final configuration (JSON) on stdin, then:
                     write .claude/backoffice.json (with the board port: kept once assigned, otherwise a random
                     free one in 8701-8799), create the kind folders and empty backlogs (or regenerate the
-                    boards and validate an existing backlog), git-exclude the state folder and settings.local.json,
+                    boards and validate an existing backlog), git-exclude the state and screenshot folders and settings.local.json,
                     and merge the background agents' permissions into .claude/settings.local.json
 
 Everything lands in the main checkout, so a run from a worktree sets up the same tree the hooks use.
@@ -100,6 +100,8 @@ def detect(cwd):
         if not release:
             unknown.append("branches")
         unknown += ["home_platform", "platforms", "agent_tools"]
+    if "screenshots_dir" not in existing:
+        unknown.append("screenshots_dir")
     if "folders" not in existing:
         docs = os.path.join(checkout, cfg["docs_root"])
         found = [f for f in PROPOSAL_FOLDERS if os.path.isdir(os.path.join(docs, f))]
@@ -155,7 +157,7 @@ def _check(cfg):
     if folders["bugs"] == folders["proposals"]:
         raise Refused("bugs and proposals need different folders")
     paths = {}
-    for key in ("docs_root", "state_dir"):
+    for key in ("docs_root", "state_dir", "screenshots_dir"):
         value = cfg[key]
         if not isinstance(value, str) or not value or os.path.isabs(value) or ".." in value.split("/"):
             raise Refused("%s must be a path inside the repository" % key)
@@ -163,6 +165,9 @@ def _check(cfg):
     docs, state = paths["docs_root"], paths["state_dir"]
     if docs == state or state.startswith(docs + os.sep) or docs.startswith(state + os.sep):
         raise Refused("state_dir is git-excluded, so it must not overlap docs_root")
+    shots = paths["screenshots_dir"]
+    if shots == docs or shots.startswith(docs + os.sep) or docs.startswith(shots + os.sep):
+        raise Refused("screenshots_dir holds screenshots until a BM files them, so it must not overlap docs_root")
     if not cfg["branches"].get("integration") or not cfg["branches"].get("release"):
         raise Refused("branches.integration and branches.release are required")
     try:
@@ -180,14 +185,14 @@ def _check(cfg):
         raise Refused("platforms maps a CSV value to a list of plan names")
 
 
-def _exclude(checkout, state_dir):
-    """Keep the state folder and the personal settings file out of git."""
+def _exclude(checkout, state_dir, screenshots_dir):
+    """Keep the state folder, the screenshot folder and the personal settings file out of git."""
     common = _git(["rev-parse", "--path-format=absolute", "--git-common-dir"], checkout)
     if not common:
         return ["not a git repository: keep %s/ and %s out of version control yourself" % (state_dir, SETTINGS_NAME)]
     path = os.path.join(common, "info", "exclude")
     text = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
-    wanted = ["/%s/" % state_dir.strip("/")]
+    wanted = ["/%s/" % d.strip("/") for d in (state_dir, screenshots_dir)]
     if _git(["check-ignore", "-q", SETTINGS_NAME], checkout) is None:
         wanted.append("/" + SETTINGS_NAME)
     new = [line for line in wanted if line not in text.splitlines()]
@@ -265,7 +270,7 @@ def apply(cwd, text):
         if old and old != project.root(kind) and os.path.isdir(old) and os.listdir(old):
             lines.append("  warning: the previous folder %s still holds files; move them by hand if they belong "
                          "to %s" % (os.path.relpath(old, checkout), rel))
-    lines += _exclude(checkout, cfg["state_dir"])
+    lines += _exclude(checkout, cfg["state_dir"], cfg["screenshots_dir"])
     changes = _settings(spath, settings, project, previous)
     if not changes:
         lines.append("%s already has the permissions" % SETTINGS_NAME)

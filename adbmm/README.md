@@ -57,7 +57,7 @@ The server looks for `adb` and `emulator` in this order:
 
 `JAVA_HOME` has no fallback. `build_install` fails if it is unset. The server reads env only at startup: after changing it, reconnect adbmm with `/mcp`.
 
-The project root is `CLAUDE_PROJECT_DIR`, or the current directory if unset. Screenshots go to `<root>/screenshots`.
+The project root is `CLAUDE_PROJECT_DIR`, or the current directory if unset. Screenshots go to `<root>/screenshots`. `screenshot` and `screenshot_masked` need a caller-chosen `save_as` (format `png` by default, or `jpg`), or `view_only=True` for an inline view that saves nothing. Move a saved file where it is needed.
 
 ## Tools
 

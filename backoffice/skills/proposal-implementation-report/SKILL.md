@@ -27,4 +27,4 @@ Writes `implementation_report.md`: what was implemented, the adjustments made an
 
 ## Evidence
 
-Save the verification outputs from the session (query outputs, logs, test runs) and source excerpts.
+Save the verification outputs from the session (query outputs, logs, test runs, screenshots of UI checks) and source excerpts.

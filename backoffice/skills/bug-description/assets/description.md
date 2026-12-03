@@ -19,7 +19,7 @@
 
 ## Evidencias y material de referencia
 
-- {{[nombre](evidences/archivo): qué muestra}}
+- {{[nombre](evidences/description/archivo): qué muestra}}
 
 ## Información faltante / inconsistencias
 

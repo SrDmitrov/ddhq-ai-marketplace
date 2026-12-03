@@ -8,7 +8,7 @@
 
 ## Mensaje
 
-{{El informe o las preguntas íntegros, tal como se enviaron o recibieron, en su idioma original: no es un resumen. Si el mensaje está en un archivo o correo de `sources`, su contenido; los adjuntos (logs, capturas) van a `evidences/` y se enlazan aquí.}}
+{{El informe o las preguntas íntegros, tal como se enviaron o recibieron, en su idioma original: no es un resumen. Si el mensaje está en un archivo o correo de `sources`, su contenido; los adjuntos (logs, capturas) van a `evidences/<etapa>/` y se enlazan aquí.}}
 
 ## Respuesta
 

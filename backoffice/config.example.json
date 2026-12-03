@@ -24,6 +24,7 @@
     "web": ["web"]
   },
   "agent_tools": ["mcp__atlassian__getAccessibleAtlassianResources", "mcp__atlassian__getJiraIssue"],
+  "screenshots_dir": "screenshots",
   "finish_after_hours": 48,
   "stale_after_days": 7
 }

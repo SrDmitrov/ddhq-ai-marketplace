@@ -80,6 +80,7 @@ Case id: `<PLAT>-<GRP>-NN` with PLAT = `BE`, `AND`, `IOS`, `WEB`. Example: `AND-
 ### 4. Evidence
 
 - Put files in `qa/<CASE-ID>/`, named `NN-<kebab-description>[-<key value>].<ext>`: `.png`, `.jpg`, `.http`, trimmed `.json` XHR, `.sql.tsv`, `logcat-<case>.log`.
+- Screenshot tools save into the screenshot folder (`screenshots_dir`). Move each QA screenshot from there into its `qa/<CASE-ID>/` under the name above, at once, so no BM files it into `evidences/`.
 - Write a `notes.md` per case: date, environment, data ids, steps with evidence refs, observed vs expected.
 - New round: append `## Round N` to `notes.md` and prefix new files `rN-`. Never delete earlier evidence.
 - Mask tokens, Authorization headers, cookies, secrets, passwords, checkout session ids and personal data. Grep `qa/` for secrets before you publish.

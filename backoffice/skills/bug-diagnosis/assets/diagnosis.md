@@ -24,7 +24,7 @@ Al final del diagnóstico se establece de manera definitiva la severidad y el im
 
 ## Evidencias
 
-- {{[nombre](evidences/archivo): qué demuestra}}
+- {{[nombre](evidences/diagnosis/archivo): qué demuestra}}
 
 ## Preguntas abiertas / datos que faltan
 

@@ -195,6 +195,48 @@ def test_downscale_png_by_integer_scale():
     assert PILImage.open(io.BytesIO(png)).size == (50, 100)
 
 
+def _fake_capture(monkeypatch):
+    buffer = io.BytesIO()
+    PILImage.new("RGB", (100, 200), (255, 0, 0)).save(buffer, format="PNG")
+
+    async def fake_resolve(device):
+        return "emulator-5554"
+
+    async def fake_dump(serial):
+        raise ValueError("no dump")
+
+    async def fake_capture(serial):
+        return buffer.getvalue()
+
+    monkeypatch.setattr(adbmm, "_resolve_device", fake_resolve)
+    monkeypatch.setattr(adbmm, "_dump_ui_tree", fake_dump)
+    monkeypatch.setattr(adbmm, "_capture_screenshot", fake_capture)
+
+
+def test_screenshot_requires_save_as_or_view_only(monkeypatch, tmp_path):
+    _fake_capture(monkeypatch)
+    monkeypatch.setattr(adbmm, "SCREENSHOTS_DIR", tmp_path)
+    with pytest.raises(ValueError, match="No file name"):
+        asyncio.run(adbmm._screenshot_impl(None, None, "png", False, 2, False))
+    with pytest.raises(ValueError, match="not both"):
+        asyncio.run(adbmm._screenshot_impl(None, "a", "png", True, 2, False))
+    with pytest.raises(ValueError, match="Invalid format"):
+        asyncio.run(adbmm._screenshot_impl(None, "a", "gif", False, 2, False))
+    image, _ = asyncio.run(adbmm._screenshot_impl(None, None, "png", True, 2, False))
+    assert image.data.startswith(adbmm.PNG_MAGIC)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_screenshot_saves_jpg(monkeypatch, tmp_path):
+    _fake_capture(monkeypatch)
+    monkeypatch.setattr(adbmm, "SCREENSHOTS_DIR", tmp_path)
+    image, note = asyncio.run(adbmm._screenshot_impl(None, "login_error", "jpg", False, 2, False))
+    saved = tmp_path / "login_error.jpg"
+    assert saved.read_bytes() == image.data
+    assert PILImage.open(saved).format == "JPEG"
+    assert "move it where it is needed" in note
+
+
 def test_returns_errors_decorator_converts_value_error():
     assert asyncio.run(adbmm.dumpsys("nope")).startswith("Error: 'nope' not in allowlist")
 
@@ -1074,7 +1116,7 @@ def test_tracked_deadline_turns_stuck_call_into_error(monkeypatch):
 def test_screenshot_and_wait_count_as_activity(monkeypatch):
     seen = []
 
-    async def fake_impl(device, save_as, scale, mask_sensitive):
+    async def fake_impl(device, save_as, image_format, view_only, scale, mask_sensitive):
         seen.append(adbmm._inflight)
         return []
 
@@ -1084,8 +1126,8 @@ def test_screenshot_and_wait_count_as_activity(monkeypatch):
     monkeypatch.setattr(adbmm, "_screenshot_impl", fake_impl)
     monkeypatch.setattr(adbmm, "_inflight", 0)
     monkeypatch.setattr(adbmm, "_last_activity", 0.0)
-    asyncio.run(adbmm.screenshot(device="emulator-5554"))
-    asyncio.run(adbmm.screenshot_masked(device="emulator-5554"))
+    asyncio.run(adbmm.screenshot(device="emulator-5554", view_only=True))
+    asyncio.run(adbmm.screenshot_masked(device="emulator-5554", view_only=True))
     monkeypatch.setattr(adbmm.asyncio, "sleep", fake_sleep)
     asyncio.run(adbmm.wait(1))
     assert seen == [1, 1, 1]

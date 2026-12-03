@@ -10,4 +10,4 @@ Use the Claude in Chrome tools (`mcp__claude-in-chrome__*`). Load the `claude-in
 - Capture XHR with the network tools. Reinstall the capture after each full page load. Save trimmed `.json` into the case folder.
 - Seed storage only when the real flow is impossible. Say so in the case notes.
 - The user types passwords and card numbers unless they allow the agent to.
-- Screenshots go into `qa/<CASE-ID>/`. Mask personal data first.
+- Screenshots go into `qa/<CASE-ID>/`; move them there from the screenshot folder when the tool saves elsewhere. Mask personal data first.

@@ -1,5 +1,5 @@
 """PostToolUse (Bash): log `bm.py submit`, `sync` and `queue` results, and give the items a submit just queued their
-session and transcript. The transcript path never passes through the model, so plugins that mask session ids
+session, transcript and cwd (the cwd locates a worktree session's screenshots). The transcript path never passes through the model, so plugins that mask session ids
 cannot break it.
 
 Stamping keys on the `queued <id>` lines of the output, not on the command text: a submit run through a shell
@@ -39,6 +39,7 @@ def main():
             if item["id"] in ids and not item.get("session_id"):
                 item["session_id"] = event.get("session_id")
                 item["transcript"] = event.get("transcript_path")
+                item["cwd"] = event.get("cwd")
     bmqueue.update(project, stamp)
 
 
