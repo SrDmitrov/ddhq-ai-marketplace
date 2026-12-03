@@ -30,9 +30,9 @@ Writes the plan files of one bug entry. You render the approved plan faithfully;
 
 1. `plan.md`: put each part of the plan in the matching template section (changes or steps to `Fases`, verification to `Verificación`, user decisions to `Decisiones`). Content that fits no section goes to the closest one; never drop it. Keep every step, file reference, symbol and decision. Record what the plan or the session leaves open in `Preguntas abiertas`; never resolve it.
 2. `plan-<platform>.md`: same template, scoped to that platform, written only from the per-platform content in the approved plan. Missing: write nothing and report `Needs: per-platform plan content for <platform>`.
-3. Annex (`plan-changed`): `bm.py next-annex <id> <main|platform>` for the name. Describe only the change since the approved version, with a reference to the plan it amends, based on changed content in `plan_file` or the packet; otherwise `Needs:`. Never rewrite an approved plan for an annex.
+3. Annex (`plan-changed`): `bm.py next-annex <id> <main|platform>` for the name. Describe only the change since the approved version, with a reference to the plan it amends, based on changed content in `plan_file` or the packet; otherwise `Needs:`. When the change answers a feedback round, link its `feedback/` document. Never rewrite an approved plan for an annex.
 4. Header: approval date from the transcript; `Rama` only if the packet's row line shows a branch.
 
 ## Evidence
 
-Only excerpts of the sources the packet lists (e.g. a feedback email from another platform's team). Otherwise none.
+Only excerpts of the sources the packet lists. Feedback exchanged with other platforms lives in `feedback/`: link its round document instead of copying it. Otherwise none.

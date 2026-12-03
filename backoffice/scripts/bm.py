@@ -10,6 +10,7 @@ Main session:
   bm.py queue requeue IDS | drop IDS [--note TEXT]   user override (the guard asks the user)
 BM agent (queued items, one entry per agent):
   bm.py packet IDS | digest IDS | images IDS [--only 3,4] | evidence ID SRC [NAME] | next-annex ID PLATFORM
+  bm.py next-feedback ID PLATFORM
 
 Exit 0 on success, 1 on a refused packet or validation errors, 2 on a configuration error.
 """
@@ -31,7 +32,7 @@ import transcript  # noqa: E402
 from config import CHECKPOINT, CLOSURE, FINISHED, ConfigError, Project  # noqa: E402
 
 FIELDS = ("kind", "entry", "new", "event", "refs", "severity", "priority", "report_date", "branch", "platforms",
-          "reason", "note", "to", "docs", "plan_file", "sources", "facts")
+          "reason", "note", "to", "with", "docs", "plan_file", "sources", "facts")
 MULTILINE = ("facts", "note")
 DOC_FIELDS = ("plan_file", "sources", "facts")
 NONE_VALUES = ("", "none", "-")
@@ -131,6 +132,16 @@ def platforms_value(project, raw):
     if unknown:
         raise Refused("unknown platforms %s (allowed: %s)" % (", ".join(unknown), ", ".join(allowed)))
     return " ".join(p for p in allowed if p in picked)
+
+
+def feedback_platforms(project, raw):
+    """The `with` field: the other platforms of a feedback round, in configuration order."""
+    picked = [p for p in re.split(r"[\s,]+", raw) if p]
+    allowed = project.platform_names()[1:]
+    unknown = [p for p in picked if p not in allowed]
+    if unknown or not picked:
+        raise Refused("`with` names the other platforms of the exchange: one or more of %s" % ", ".join(allowed))
+    return ", ".join(p for p in allowed if p in picked)
 
 
 def refs_value(project, raw):
@@ -271,6 +282,8 @@ def submit_event(project, kind, event, ev, name, folder, packet):
             if missing:
                 raise Refused("documents not in %s: %s" % (name, ", ".join(missing)))
             packet["docs"] = " ".join(docs)
+        if "with" in packet:
+            packet["with"] = feedback_platforms(project, packet["with"])
         status = ev.get("status_from", {}).get(current, ev.get("status", current))
         if "level" in packet:
             out.set(row, level_col, packet["level"])
@@ -303,7 +316,7 @@ def submit_event(project, kind, event, ev, name, folder, packet):
         backlog.write(project, kind, rows)
     head = "%s · %s · %s" % (kind, name, event)
     if ev["type"] == "doc":
-        item = bmqueue.add(project, kind, name, event, {k: v for k, v in packet.items() if k in DOC_FIELDS + ("docs",)})
+        item = bmqueue.add(project, kind, name, event, {k: v for k, v in packet.items() if k in DOC_FIELDS + ("docs", "with")})
         out.note("queued %s: the BM writes the documents at the end of the turn" % item["id"])
     return [head] + (out.lines or ["- no row change"])
 
@@ -582,12 +595,13 @@ def cmd_packet(project, ids):
              "row: status %s · %s %s · platforms %s · branch %s"
              % (row.get("status", "?"), level_col, row.get(level_col) or "''", row.get("platforms") or "''",
                 row.get("branch") or "''"),
+             "home platform: %s" % project.cfg["home_platform"],
              "files: %s" % (", ".join(_files(folder)) or "none")]
     for item in group:
         ev = project.event(kind, item["event"])
         lines.append("event %s (item %s) · documents: %s"
                      % (item["event"], item["id"], ", ".join(ev.get("docs") or []) or "as the event needs"))
-        for key in ("plan_file", "sources", "docs", "facts"):
+        for key in ("with", "plan_file", "sources", "docs", "facts"):
             value = item["fields"].get(key)
             if value:
                 lines.append("  %s: %s" % (key, value.replace("\n", "\n    ")))
@@ -643,13 +657,28 @@ def cmd_evidence(project, item_id, src, name, replace):
 
 def cmd_next_annex(project, item_id, platform):
     folder = _folder(project, _group(project, [item_id])[0])
-    names = [project.cfg["home_platform"]] + [n for v in project.cfg["platforms"].values() for n in v]
+    names = project.platform_names()
     if platform != "main" and platform not in names:
-        raise Refused("platform must be main or one of: %s" % ", ".join(n for n in names if n))
+        raise Refused("platform must be main or one of: %s" % ", ".join(names))
     stem = "plan-annex" if platform == "main" else "plan-%s-annex" % platform
     taken = [int(m.group(1)) for f in os.listdir(folder) for m in [re.fullmatch(re.escape(stem) + r"-(\d+)\.md", f)]
              if m]
     return ["%s-%d.md" % (stem, max(taken, default=0) + 1)]
+
+
+def cmd_next_feedback(project, item_id, platform):
+    """Next round file for `platform`: feedback/<date the item was submitted>/<platform>_<N>.md, N counted per
+    platform across the whole entry."""
+    item = _group(project, [item_id])[0]
+    folder = _folder(project, item)
+    names = project.platform_names()[1:]
+    if platform not in names:
+        raise Refused("platform must be one of: %s" % ", ".join(names))
+    root = os.path.join(folder, "feedback")
+    taken = [int(m.group(1)) for _, _, files in os.walk(root) for f in files
+             for m in [re.fullmatch(re.escape(platform) + r"_(\d+)\.md", f)] if m]
+    day = datetime.fromisoformat(item["created"].replace("Z", "+00:00")).astimezone().date().isoformat()
+    return ["feedback/%s/%s_%d.md" % (day, platform, max(taken, default=0) + 1)]
 
 
 def cmd_qa_report(project, entry):
@@ -758,6 +787,9 @@ def main(argv=None):
     p_an = sub.add_parser("next-annex", help="BM: next free annex file name")
     p_an.add_argument("item")
     p_an.add_argument("platform", help="main or a platform plan name")
+    p_fb = sub.add_parser("next-feedback", help="BM: next free feedback round file name")
+    p_fb.add_argument("item")
+    p_fb.add_argument("platform", help="the other platform of the exchange")
     sub.add_parser("qa-report", help="render <entry>/qa_report.html from <entry>/qa/results.json").add_argument("entry")
     p_q = sub.add_parser("queue", help="list open BM work; requeue or drop items (user override)")
     p_q.add_argument("action", nargs="?", default="list", choices=("list", "requeue", "drop"))
@@ -787,6 +819,8 @@ def main(argv=None):
             lines = cmd_evidence(project, args.item, args.src, args.name, args.replace)
         elif args.cmd == "next-annex":
             lines = cmd_next_annex(project, args.item, args.platform)
+        elif args.cmd == "next-feedback":
+            lines = cmd_next_feedback(project, args.item, args.platform)
         elif args.cmd == "qa-report":
             lines = cmd_qa_report(project, args.entry)
         elif args.cmd == "queue":

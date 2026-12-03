@@ -128,6 +128,11 @@ class Project:
     def platforms(self):
         return list(self.cfg["platforms"])
 
+    def platform_names(self):
+        """The platform names plans and feedback rounds use: the home platform first, then the configured ones."""
+        names = [self.cfg["home_platform"]] + [n for v in self.cfg["platforms"].values() for n in v]
+        return [n for i, n in enumerate(names) if n and n not in names[:i]]
+
     def close_reasons(self):
         return self.kinds_all["close_reasons"]
 

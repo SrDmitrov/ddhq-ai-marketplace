@@ -20,7 +20,7 @@ import bmqueue
 from config import CHECKPOINT, CLOSURE
 
 BM_PY = r"^\s*(?:/usr/bin/)?python3?\s+[\"']?%s/scripts/bm\.py[\"']?\s+" % re.escape(PLUGIN_ROOT)
-BM_BASH = re.compile(BM_PY + r"(packet|digest|images|evidence|next-annex|validate)\b([^;&|<>`$()\n]*)$")
+BM_BASH = re.compile(BM_PY + r"(packet|digest|images|evidence|next-annex|next-feedback|validate)\b([^;&|<>`$()\n]*)$")
 MAIN_BASH = re.compile(BM_PY + r"(?:(?:sync|validate|qa-report)\b[^;&|<>`$()\n]*|queue(?:\s+list)?\s*)$")
 OVERRIDE = re.compile(BM_PY + r"queue\s+(requeue|drop)\b[^;&|<>`$()\n]*$")
 SUBMIT = re.compile(BM_PY + r"submit\s+<<\s*'([A-Za-z_]+)'\s*$")
@@ -63,7 +63,7 @@ def bm_rules(event, kind, project):
         found = BM_BASH.match(inp.get("command") or "")
         if not found:
             return pre_tool("deny", "backoffice-manager agents run only `python3 \"%s/scripts/bm.py\" "
-                                    "packet|digest|images|evidence|next-annex|validate ...`, one command per call, "
+                                    "packet|digest|images|evidence|next-annex|next-feedback|validate ...`, one command per call, "
                                     "with no pipes or redirections. Use Read, Glob and Grep to inspect files."
                             % PLUGIN_ROOT)
         if found.group(1) == "packet":

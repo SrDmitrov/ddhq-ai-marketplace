@@ -24,6 +24,7 @@ A proposal describes a change to the system. It usually comes from an external r
 | `plan-approved` | `plan.md`, `plan-<platform>.md` | `backoffice:proposal-plan` |
 | `plan-changed` | annex, or direct edit of a non-deliverable document | `backoffice:proposal-plan` |
 | `implemented` | `implementation_report.md` | `backoffice:proposal-implementation-report` |
+| `feedback-opened` / `feedback-settled` | `feedback/<date>/<platform>_<N>.md` | `backoffice:proposal-feedback` |
 | `amend` | the documents in `docs` | the skill of each listed document; other documents per `backoffice-format` |
 
 A later event whose session corrects an earlier document: also run that document's skill.

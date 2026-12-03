@@ -28,6 +28,7 @@ Conventions shared by both backoffice-manager agents. The kind-specific procedur
 | `images <ids> [--only 3,4]` | Extracts pasted images to the item's work folder; prints `N<TAB>path<TAB>timestamp<TAB>bytes`. |
 | `evidence <id> <path> [<name>]` | Copies a file (an extracted image, a log) into `evidences/`; prints the relative path to link. |
 | `next-annex <id> <main\|platform>` | Prints the next free annex file name. |
+| `next-feedback <id> <platform>` | Prints the next free feedback round file name for that platform. |
 | `validate --entry <slug>` | Read-only check of the entry's row and folder. |
 
 Text excerpts (email body, Jira text, query output in the session) go to `evidences/` with Write.
@@ -40,6 +41,7 @@ Text excerpts (email body, Jira text, query output in the session) go to `eviden
 - Gaps: a missing fact or a contradiction goes in `## Información faltante / inconsistencias` (or the template's open-questions section) and, when it blocks the document, in a `Needs:` line.
 - Non-deliverable documents (deployment plan, procedure, protocol): edit them directly and keep a `**Última revisión:** YYYY-MM-DD` line under the H1.
 - Annexes: `plan-annex-N.md` amends `plan.md`; `plan-<platform>-annex-N.md` amends `plan-<platform>.md`. Get N from `next-annex`. An annex describes only the change since the approved version and names the plan it amends.
+- Feedback rounds: `feedback/<date>/<platform>_<N>.md`, one per other platform and round, holding the message and its answer. Get the name from `next-feedback`; `<N>` counts the rounds with that platform across the whole entry.
 - Dates `YYYY-MM-DD`. Links relative to the entry folder.
 - Existing files: preserve user edits; change only what the new facts require. When the session corrected an earlier conclusion, rewrite that text and say so in the report.
 - Privacy: redact secrets (tokens, passwords, keys) and customer contact data (emails, phones, addresses, end-user names) everywhere, excerpts included. Excerpts keep only content relevant to the entry.

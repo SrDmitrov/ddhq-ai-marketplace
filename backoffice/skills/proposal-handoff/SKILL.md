@@ -32,7 +32,7 @@ For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`event: new
 | `plan-approved` | The user approves the plan (ExitPlanMode accepted). | `plan_file`; `platforms`; `branch` if it exists |
 | `implementation-started` | The branch exists after the plan was approved without one. | `branch` |
 | `plan-changed` | An approved plan changes (platform feedback, PR changes). | `plan_file`; `platforms` if they change; `facts` |
-| `feedback-opened` / `feedback-settled` | An exchange with another platform opens / is settled. | — |
+| `feedback-opened` / `feedback-settled` | The entry is blocked on another platform: a report or questions go to it or arrive from it (opened) / every awaited answer arrived (settled). Each round is recorded in `feedback/`. An answer that leaves the exchange open: `amend` naming its round document; an answer that starts a new round: `feedback-settled`, then `feedback-opened`. | `with` (the other platforms of the exchange); `sources` where the message or answer lives, if not in the session; `facts` |
 | `tech-priority-set` / `tech-priority-cleared` | The technical team marks / unmarks the entry as technical priority, whatever its priority. | — |
 | `implemented` | The implementation is complete, tested and committed. | `facts` (branch, commits, adjustments, pending work on other platforms) |
 | `qa-started` | Implementation is ready for QA, or a merged entry needs QA again after a late bug. Run the `qa` skill. | — |

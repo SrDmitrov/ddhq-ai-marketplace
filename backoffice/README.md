@@ -30,9 +30,9 @@ An item is stuck when it has no source conversation after 10 minutes, was dispat
 
 ## Events
 
-Row events (script only): `picked`, `unpicked`, `planning-started` (bugs), `implementation-started`, `feedback-opened`, `feedback-settled`, `tech-priority-set`, `tech-priority-cleared`, `qa-started`, `merged`, `reopened`, `back-to-diagnosis` (bugs) / `back-to-analysis` (proposals), `deployed`, `closed`, `rename`, `reclassify`, `sync`.
+Row events (script only): `picked`, `unpicked`, `planning-started` (bugs), `implementation-started`, `tech-priority-set`, `tech-priority-cleared`, `qa-started`, `merged`, `reopened`, `back-to-diagnosis` (bugs) / `back-to-analysis` (proposals), `deployed`, `closed`, `rename`, `reclassify`, `sync`.
 
-Document events (row part by the script, documents by a BM): `new`, `diagnosis-done` (bugs) / `analysis-done` (proposals), `plan-approved`, `plan-changed`, `implemented`, `amend`.
+Document events (row part by the script, documents by a BM): `new`, `diagnosis-done` (bugs) / `analysis-done` (proposals), `plan-approved`, `plan-changed`, `feedback-opened` / `feedback-settled` (a round per other platform in `<entry>/feedback/<date>/<platform>_<N>.md`: the message, then its answer), `implemented`, `amend`.
 
 Transitions, required fields and board columns live in [kinds.json](kinds.json). Lifecycle: `implementation` -> `qa` -> `merged` -> `deployed`. `merged` is allowed only from `qa`; `qa-started` also moves a merged entry back to `qa` after a late bug, and `reopened` goes from `qa` or `merged` to `implementation`. `back-to-diagnosis` (bugs) / `back-to-analysis` (proposals) moves an `implementation` or `qa` entry back to `diagnosis` / `analysis` and keeps its branch, so it goes through the protocol again. `unpicked` returns a picked entry nobody worked on to `created` (from `diagnosis` or `plan` for bugs, `analysis` for proposals). `closed` ends an entry without a code change (`already-fixed`, `not-reproducible`, `duplicate`, `wont-fix`) and writes `closure.md`; it is allowed from `created`, `diagnosis` and `plan` (bugs) or `created` and `analysis` (proposals).
 
@@ -61,7 +61,7 @@ bm.py qa-report <entry>           validate <entry>/qa/results.json, write <entry
 bm.py queue                       open BM work, stuck items flagged
 bm.py queue requeue|drop IDS [--note TEXT]   user override of stuck items (always asks the user)
 setup.py detect | apply           project setup (through /backoffice:setup)
-bm.py packet|digest|images|evidence|next-annex ...   BM agents only
+bm.py packet|digest|images|evidence|next-annex|next-feedback ...   BM agents only
 bm_report.py <run folder> | --all   monitoring report
 ```
 

@@ -24,6 +24,7 @@ A bug report describes a problem in the system, with a severity and an impact. I
 | `plan-approved` | `plan.md`, `plan-<platform>.md` | `backoffice:bug-plan` |
 | `plan-changed` | annex, or direct edit of a non-deliverable document | `backoffice:bug-plan` |
 | `implemented` | `solution_report.md` | `backoffice:bug-solution-report` |
+| `feedback-opened` / `feedback-settled` | `feedback/<date>/<platform>_<N>.md` | `backoffice:bug-feedback` |
 | `amend` | the documents in `docs` | the skill of each listed document; other documents per `backoffice-format` |
 
 A later event whose session corrects an earlier document: also run that document's skill.
