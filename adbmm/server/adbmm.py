@@ -521,13 +521,19 @@ def _package_of(activity: str) -> str:
 # --------------------------------------------------------------------------
 
 async def _dump_ui_tree(serial: str) -> str:
-    returncode, stdout_bytes, stderr_bytes = await _adb_exec_out(
-        serial, ["uiautomator", "dump", "/dev/tty"]
-    )
-    _check(returncode, stderr_bytes, "uiautomator dump")
-    text = _decode(stdout_bytes)
-    start = text.find("<?xml")
-    if start == -1:
+    # A dump during app startup can come back without XML once; retry once before failing.
+    for attempt in range(2):
+        returncode, stdout_bytes, stderr_bytes = await _adb_exec_out(
+            serial, ["uiautomator", "dump", "/dev/tty"]
+        )
+        _check(returncode, stderr_bytes, "uiautomator dump")
+        text = _decode(stdout_bytes)
+        start = text.find("<?xml")
+        if start != -1:
+            break
+        if attempt == 0:
+            await asyncio.sleep(0.5)
+    else:
         raise ValueError("uiautomator dump did not return XML.")
     end = text.rfind(">")
     return text[start:end + 1] if end != -1 else text[start:]
@@ -1478,7 +1484,8 @@ async def build_install(
     serial = await _resolve_device(device)
     if not os.environ.get("JAVA_HOME"):
         raise ValueError(
-            "JAVA_HOME is not set: add the project's JDK to .claude/settings.local.json env (absolute path). "
+            "JAVA_HOME is not set: add the project's JDK to .claude/settings.local.json env (absolute path), "
+            "then reconnect adbmm (/mcp): the server reads env only at startup. "
             "On macOS, `/usr/libexec/java_home -V` lists installed JDKs."
         )
     timeout_s = max(60, min(1800, timeout_s))

@@ -1106,3 +1106,33 @@ def test_run_process_children_never_inherit_server_stdin(monkeypatch):
     returncode, stdout_bytes, _ = asyncio.run(adbmm._run_process("/bin/sh", ["-c", "cat"], 2))
     assert seen["stdin"] == asyncio.subprocess.DEVNULL
     assert (returncode, stdout_bytes) == (0, b"")
+
+
+def test_dump_ui_tree_retries_once_without_xml(monkeypatch):
+    outputs = [b"ERROR: null root node", b'<?xml version="1.0"?><hierarchy/>']
+    calls = []
+
+    async def fake_exec_out(serial, args):
+        calls.append(args)
+        return 0, outputs[len(calls) - 1], b""
+
+    async def no_sleep(_):
+        pass
+
+    monkeypatch.setattr(adbmm, "_adb_exec_out", fake_exec_out)
+    monkeypatch.setattr(adbmm.asyncio, "sleep", no_sleep)
+    assert asyncio.run(adbmm._dump_ui_tree("emulator-5554")).endswith("<hierarchy/>")
+    assert len(calls) == 2
+
+
+def test_dump_ui_tree_fails_after_second_miss(monkeypatch):
+    async def fake_exec_out(serial, args):
+        return 0, b"ERROR: null root node", b""
+
+    async def no_sleep(_):
+        pass
+
+    monkeypatch.setattr(adbmm, "_adb_exec_out", fake_exec_out)
+    monkeypatch.setattr(adbmm.asyncio, "sleep", no_sleep)
+    with pytest.raises(ValueError, match="did not return XML"):
+        asyncio.run(adbmm._dump_ui_tree("emulator-5554"))

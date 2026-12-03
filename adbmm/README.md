@@ -55,7 +55,7 @@ The server looks for `adb` and `emulator` in this order:
 2. The OS default SDK path: `~/Library/Android/sdk` on macOS, `~/Android/Sdk` on Linux, `%LOCALAPPDATA%\Android\Sdk` on Windows.
 3. `PATH`.
 
-`JAVA_HOME` has no fallback. `build_install` fails if it is unset.
+`JAVA_HOME` has no fallback. `build_install` fails if it is unset. The server reads env only at startup: after changing it, reconnect adbmm with `/mcp`.
 
 The project root is `CLAUDE_PROJECT_DIR`, or the current directory if unset. Screenshots go to `<root>/screenshots`.
 
@@ -82,6 +82,10 @@ Every tool call has an overall deadline (90 s; `run_steps` 600 s; `build_install
 `http_calls(source, slow_ms=1500, marker_tags=[...])` summarizes the OkHttp calls of a flow: one line per call (time, method, path, status, ms, size, `SLOW`), then totals. `source` is a flow title, or a `.log`/`.txt` (`-v threadtime`) or `.logcat` (Android Studio export) file in the project or temp dir. `marker_tags` lines (for example the app's navigation tags) are shown between the calls. It needs the app's `HttpLoggingInterceptor` and never shows headers or bodies.
 
 `build_install(variant="debug", module="app")` runs `:<module>:install<Variant>`. Only debug variants are accepted, so release and signing tasks stay unreachable.
+
+## Skill
+
+`emulator-tools` sets the tool order for emulator work: adbmm tools first, other MCPs that can build or run the app (such as Android Studio) only after asking the user, and never `adb`, `emulator` or `./gradlew` from Bash. It overrides project rules that send builds to another tool, for emulator work only.
 
 ## Permissions
 
