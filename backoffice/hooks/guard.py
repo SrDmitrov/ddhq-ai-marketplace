@@ -1,7 +1,7 @@
-"""PreToolUse (Write|Edit|Bash): keep each actor inside its lane.
+"""PreToolUse (Write|Edit|Bash, mcp__*): keep each actor inside its lane.
 
 - backoffice-manager agents: Write/Edit only inside the entry folders of the items they started with `bm.py packet`;
-  Bash only for the BM subcommands of bm.py. Fails closed.
+  Bash only for the BM subcommands of bm.py; MCP only for the tools setup enabled (`agent_tools`). Fails closed.
 - Main session and other agents: backlog.csv and the queue are written by bm.py only (deny writes, reads pass);
   entry documents belong to the BM (ask); `<entry>/qa/...` (QA evidence and results.json) is free. Fails open.
 - Exact bm.py calls (BM subcommands for agents; submit with a quoted heredoc, sync, validate, qa-report, queue for
@@ -59,6 +59,12 @@ def bm_rules(event, kind, project):
         return pre_tool("deny", "backoffice: no .claude/backoffice.json found for this project")
     tool, inp = event.get("tool_name"), event.get("tool_input") or {}
     agent_id = event.get("agent_id") or ""
+    if (tool or "").startswith("mcp__"):
+        if tool in project.agent_tools():
+            return pre_tool("allow", "MCP tool enabled for the backoffice agents")
+        return pre_tool("deny", "%s is not enabled for the backoffice agents (`agent_tools` in .claude/backoffice.json, "
+                                "set by /backoffice:setup). Take the source from the digest or the transcript; "
+                                "if it is in neither, record it as a gap." % tool)
     if tool == "Bash":
         found = BM_BASH.match(inp.get("command") or "")
         if not found:
@@ -143,6 +149,8 @@ def main_rules(event, project):
 def main():
     event = read_event()
     kind = bm_kind(event.get("agent_type"))
+    if not kind and (event.get("tool_name") or "").startswith("mcp__"):
+        return  # MCP calls are checked for BM agents only
     project = project_for(event)
     if kind:
         try:

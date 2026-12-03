@@ -23,10 +23,17 @@ DEFAULTS = {
     "environments": {"production": "PRO", "development": "DEV"},
     "home_platform": "",
     "platforms": {},
-    "sources": [],
+    "agent_tools": [],
     "finish_after_hours": 48,
     "stale_after_days": 7,
     "board_port": 0,
+}
+# `sources` (until 0.10.0) named fixed connectors; agent_tools replaced it. Old configurations still grant these.
+LEGACY_SOURCES = {
+    "jira": ["mcp__claude_ai_Atlassian_MCP__getAccessibleAtlassianResources",
+             "mcp__claude_ai_Atlassian_MCP__getJiraIssue"],
+    "m365": ["mcp__claude_ai_Microsoft_365__outlook_email_search",
+             "mcp__claude_ai_Microsoft_365__read_resource"],
 }
 
 
@@ -132,6 +139,11 @@ class Project:
         """The platform names plans and feedback rounds use: the home platform first, then the configured ones."""
         names = [self.cfg["home_platform"]] + [n for v in self.cfg["platforms"].values() for n in v]
         return [n for i, n in enumerate(names) if n and n not in names[:i]]
+
+    def agent_tools(self):
+        """The MCP tools the BM agents may call (exact names): `agent_tools`, plus those of a legacy `sources` list."""
+        tools = list(self.cfg["agent_tools"]) + [t for s in self.cfg.get("sources") or [] for t in LEGACY_SOURCES.get(s, [])]
+        return [t for i, t in enumerate(tools) if t not in tools[:i]]
 
     def close_reasons(self):
         return self.kinds_all["close_reasons"]

@@ -2,6 +2,7 @@
 
 **Título:** {{título corto de la propuesta}}
 **Tipo:** Propuesta
+**Reclasificación:** {{solo si la entrada viene de bugs: fecha y motivo}}
 **Solicitado por / origen:** {{persona, equipo o sistema que la propone y canal (email, Jira, conversación)}}
 **Fecha de la solicitud:** {{YYYY-MM-DD, y de dónde sale la fecha}}
 **Referencia Jira:** {{referencia o "sin referencia"}}

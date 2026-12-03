@@ -2,6 +2,7 @@
 
 **Título:** {{título corto del bug}}
 **Tipo:** Bug
+**Reclasificación:** {{solo si la entrada viene de propuestas: fecha y motivo}}
 **Reportado por / origen:** {{persona, equipo o sistema que lo reporta y canal (email, Jira, conversación)}}
 **Fecha del reporte:** {{YYYY-MM-DD, y de dónde sale la fecha}}
 **Referencia Jira:** {{referencia o "sin referencia"}}

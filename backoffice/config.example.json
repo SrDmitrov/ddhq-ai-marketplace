@@ -23,7 +23,7 @@
     "apps": ["android", "ios"],
     "web": ["web"]
   },
-  "sources": ["jira", "m365"],
+  "agent_tools": ["mcp__atlassian__getAccessibleAtlassianResources", "mcp__atlassian__getJiraIssue"],
   "finish_after_hours": 48,
   "stale_after_days": 7
 }

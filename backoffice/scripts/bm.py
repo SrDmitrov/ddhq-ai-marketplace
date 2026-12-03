@@ -371,8 +371,13 @@ def submit_new(project, kind, ev, name, packet):
 def _refuse_if_busy(project, name):
     busy = bmqueue.open_for_entry(project, name)
     if busy:
-        raise Refused("%s has open BM work (%s); retry after it finishes. If it is stuck, the user can requeue or "
-                      "drop it: `bm.py queue`" % (name, ", ".join("%s %s" % (i["id"], i["event"]) for i in busy)))
+        waiting = [i for i in busy if i.get("status") == "needs"]
+        raise Refused("%s has open BM work (%s); retry after it finishes.%s If it is stuck, the user can requeue or "
+                      "drop it: `bm.py queue`"
+                      % (name, ", ".join("%s %s%s" % (i["id"], i["event"], " waiting on its Needs:" if i in waiting
+                                                     else "") for i in busy),
+                         " Answer a Needs: with SendMessage to the agent that asked; a new event does not close it."
+                         if waiting else ""))
 
 
 def submit_rename(project, kind, ev, name, folder, packet):
@@ -410,6 +415,7 @@ def submit_rename(project, kind, ev, name, folder, packet):
 
 
 def submit_reclassify(project, kind, ev, name, folder, packet):
+    """Move a `created` entry to the other kind; the other kind's BM then rewrites description.md as for `new`."""
     to = packet.pop("to")
     check_fields(dict(ev, fields={k: v for k, v in ev["fields"].items() if k != "to"}), packet)
     if os.path.basename(os.path.dirname(folder)) == FINISHED:
@@ -421,11 +427,11 @@ def submit_reclassify(project, kind, ev, name, folder, packet):
         rows, i = _load_row(project, kind, name)
         row = rows[i]
         if row["status"] not in ev["from"]:
-            raise Refused("reclassify is not allowed from status %s" % row["status"])
+            raise Refused("reclassify is allowed only from %s; the entry is %s" % (", ".join(ev["from"]), row["status"]))
         _, to_rows = backlog.read(project, to)
         if backlog.find_row(project, to, to_rows, title) is not None or backlog.find_folders(project.root(to), title):
             raise Refused("%s already has an entry %s" % (to, title))
-        status = project.kinds_all["reclassify_status"]["%s->%s" % (kind, to)][row["status"]]
+        status = row["status"]
         new_row = {"jira_reference": row["jira_reference"], "report_date": row["report_date"],
                    "last_update": today(), project.title_col(to): title, "branch": row["branch"],
                    project.level(to)["column"]: packet.get("level", ""), "status": status,
@@ -443,7 +449,8 @@ def submit_reclassify(project, kind, ev, name, folder, packet):
              % (to, name, to, row["status"], status))
     changed = rewrite_links(project, "%s/%s" % (kind, name), "%s/%s" % (to, name))
     out.note("links updated in %d documents" % changed)
-    out.note("documents keep their names; rename %s-specific files by hand if needed" % kind)
+    item = bmqueue.add(project, to, name, "reclassify", {k: v for k, v in packet.items() if k in DOC_FIELDS})
+    out.note("queued %s: the %s BM rewrites description.md at the end of the turn" % (item["id"], to))
     return ["%s → %s · %s · reclassify" % (kind, to, name)] + out.lines
 
 

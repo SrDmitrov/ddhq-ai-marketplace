@@ -5,7 +5,7 @@ description: Record a bug event in the backoffice (the bugs folder and its backl
 
 # Bug handoff
 
-You report what happened. `bm.py` applies the backlog row at once; for document events, a background agent writes the documents when your turn ends. Never edit entry files or `backlog.csv` yourself. Reading `backlog.csv` is always allowed (Read tool or a read-only command); only `bm.py` writes it.
+You report what happened. `bm.py` applies the backlog row at once; for document events, a background agent writes the documents when your turn ends. Never edit entry files or `backlog.csv` yourself. Reading `backlog.csv` is always allowed (Read tool or a read-only command); only `bm.py` writes it. Only you submit events: the background agents write documents and cannot submit, so when the user asks to have the agents move or change an entry, submit it yourself.
 
 ## Submit
 
@@ -20,6 +20,10 @@ EOF
 ```
 
 For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`event: new` is then optional) (`no_jira_<slug>` without a reference; slug in lowercase words joined by hyphens). Tell the user the result in one line. A `refused:` line means nothing changed: fix the packet, or ask the user for the missing fact.
+
+Bug or proposal: a tracker's issue type is a hint (Bug: bug; Story, Epic or Feature: proposal). Any other type (Task, Sub-task...), or a type the content contradicts: ask the user before `new`.
+
+Sources: the agents read only the MCP tools that setup enabled (`agent_tools` in `.claude/backoffice.json`); otherwise they take a source from the transcript. Before `new` or `amend` from a tracker issue or an email they cannot read, read the whole item in the session (the issue description, the email body).
 
 ## Events
 
@@ -41,12 +45,12 @@ For event `new`, replace the `entry:` line with `new: <ref>_<slug>` (`event: new
 | `back-to-diagnosis` | From `implementation` or `qa`, on the user's word: work started before the protocol, or a finding invalidates the diagnosis, not only the plan. The branch stays recorded. Then follow the protocol again: `diagnosis-done`, `plan-approved` (rewrites `plan.md`). | — |
 | `closed` | The bug ends without a code change, from `created`, `diagnosis` or `plan`. | `reason`: `already-fixed`, `not-reproducible`, `duplicate` or `wont-fix`; `note` (e.g. the fixing commit or the duplicated entry) |
 | `rename` | The entry gets a tracker reference. Allowed at any status, also while BM work is open. | `refs` |
-| `reclassify` | The bug is really a proposal. | `to: proposals`; `priority` if known |
+| `reclassify` | A `created` bug turns out to be a proposal (the user's word, or their answer as at `new`). Only from `created`. The proposals agent rewrites `description.md` as for `new`. | `to: proposals`; `priority` only if the source states one; `facts` (why, e.g. the user's decision); `sources` |
 | `amend` | Late facts or corrections for existing documents. | `docs` (file names); `facts` |
 
 Severity: `critical` (a critical flow is blocked in production, e.g. payments, order creation), `high` (not directly blocking, but impacts persisted data), `medium` (no blocking or data impact, but the logic misbehaves), `low` (anything else). At `new`: the reported level, or a preliminary upward estimate. At `diagnosis-done`: the definitive level.
 
-Fields: `platforms` are the other platforms the plan touches (the keys of `platforms` in `.claude/backoffice.json`); `sources` are files, tracker keys, email subject/sender/date or thread hints; `facts` hold only what the transcript cannot show (a decision taken outside the session, a PR state). Before a substantial `amend` of a non-deliverable document (deployment plan, procedure), get the user's approval and say so in `facts`.
+Fields: `platforms` are the other platforms the plan touches (the keys of `platforms` in `.claude/backoffice.json`); `sources` are files, tracker keys, email subject/sender/date or thread hints; `facts` hold only what the transcript cannot show (a decision taken outside the session, a PR state). They state facts, never how to write a document: the agents follow their templates (a reporter's cause or fix stays out of a bug's `description.md`). Before a substantial `amend` of a non-deliverable document (deployment plan, procedure), get the user's approval and say so in `facts`.
 
 Sync: when the user asks to refresh the backlog, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bm.py" sync` and relay its changes and attention lines. Sync never sets `merged` or `deployed`; ask the user.
 
@@ -58,4 +62,4 @@ The BM queue belongs to no session: an item keeps the conversation that submitte
 
 At the end of the turn a hook lists the agents to spawn; make exactly those calls. Never send a new event to a running agent: submit it.
 
-A report line `Needs: <fact>` means the agent stopped on a gap. Ask the user with AskUserQuestion, then send the answer to the same agent with SendMessage, saying it is the user's decision. Relay each report in 1-3 lines: entry, what changed, any `source ...: differs`.
+A report line `Needs: <fact>` means the agent stopped on a gap. Ask the user with AskUserQuestion, then send the answer to the same agent with SendMessage, saying it is the user's decision. A later event does not answer it: the item stays open, and blocks `reclassify`, until that agent finishes. Relay each report in 1-3 lines: entry, what changed, any `source ...: differs`.

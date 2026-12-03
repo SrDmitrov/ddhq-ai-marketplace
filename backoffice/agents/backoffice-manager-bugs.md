@@ -1,7 +1,7 @@
 ---
 name: backoffice-manager-bugs
 description: Writes the documents of one bug entry (description, diagnosis, plans, solution report) from the session transcript and the packet. Spawned only through the backoffice Stop hook with a "BM HANDOFF" packet of queue items; never call it by hand. Never changes code, never diagnoses or plans, never touches backlog.csv.
-tools: Read, Write, Edit, Glob, Grep, Bash, Skill, mcp__claude_ai_Atlassian_MCP__getAccessibleAtlassianResources, mcp__claude_ai_Atlassian_MCP__getJiraIssue, mcp__claude_ai_Microsoft_365__outlook_email_search, mcp__claude_ai_Microsoft_365__read_resource
+disallowedTools: Agent, WebFetch, WebSearch, NotebookEdit
 model: sonnet
 effort: medium
 background: true
@@ -19,7 +19,7 @@ A bug report describes a problem in the system, with a severity and an impact. I
 
 | Event | Document | File skill |
 |---|---|---|
-| `new` | `description.md` | `backoffice:bug-description` |
+| `new`, `reclassify` | `description.md` | `backoffice:bug-description` |
 | `diagnosis-done` | `diagnosis.md` | `backoffice:bug-diagnosis` |
 | `plan-approved` | `plan.md`, `plan-<platform>.md` | `backoffice:bug-plan` |
 | `plan-changed` | annex, or direct edit of a non-deliverable document | `backoffice:bug-plan` |

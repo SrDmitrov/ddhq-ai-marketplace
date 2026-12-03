@@ -14,7 +14,7 @@ Goal: one run leaves the project ready. The background agents that write the doc
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/setup.py" detect
 ```
 
-It prints JSON: `checkout` (main checkout, also from a worktree), `config_exists`, the proposed `config`, `unknown` (keys git cannot tell), `tracker_keys_in_branches`, `existing_backlogs` (rows per kind), the available `languages` and `sources`.
+It prints JSON: `checkout` (main checkout, also from a worktree), `config_exists`, the proposed `config`, `unknown` (keys git cannot tell), `tracker_keys_in_branches`, `existing_backlogs` (rows per kind) and the available `languages`. A legacy `sources` list comes back converted to `agent_tools`, which is then listed in `unknown`.
 
 ## 2. Settle the unknowns
 
@@ -24,7 +24,7 @@ Ask only for what `unknown` lists, plus the tracker, with `AskUserQuestion`. Put
 |---|---|---|
 | `home_platform` | This repository's platform, e.g. `backend`; its plans are `plan.md` | Offer the stack the repository's files show |
 | `platforms` | Other platforms an entry can involve: CSV value → plan file names, e.g. `{"apps": ["android", "ios"], "web": ["web"]}`; `{}` when none | Multi-select of likely values, or none |
-| `sources` | External read sources the agents may use: `jira`, `m365` | Multi-select; only connectors the user has |
+| `agent_tools` | Exact names of the MCP tools the background agents may call, read-only (the guard denies every other MCP tool to them); `[]` for none | Ask which MCP servers the agents may use. List this session's MCP servers from its tool names (`mcp__<server>__<tool>`, deferred tools included) and suggest first those for trackers and mail: Jira, Atlassian, Trello, Linear, GitHub, Outlook, Microsoft 365, Gmail. Multi-select. For each chosen server store only its read tools (get, search, list, read); never a tool that creates, edits, sends or deletes |
 | `branches` | `integration` (merges land first) and `release` (production) | Only when listed in `unknown` |
 | `tracker` | `key_regex` for references, `none` placeholder for entries without one | Confirm Jira-style keys when `tracker_keys_in_branches` has some; otherwise ask whether they use a tracker. Without one, keep the default regex: every entry then uses the `none` placeholder |
 
@@ -44,7 +44,7 @@ It checks the input and the existing files before writing anything, then:
 - writes `.claude/backoffice.json`, with `board_port`: a random free port in 8701-8799 the first time, then kept for good (leave it out of the input, or pass the existing value);
 - creates `<docs_root>/<folder>/backlog.csv` per kind (an existing backlog is kept and validated);
 - adds the state folder, and `settings.local.json` unless git already ignores it, to `.git/info/exclude`;
-- in `.claude/settings.local.json`: `Edit` on both kind folders, the read tools of the chosen sources, and the docs root and state folder in `additionalDirectories` (worktree sessions use the main checkout's tree). Rules from a previous configuration that no longer apply are removed.
+- in `.claude/settings.local.json`: `Edit` on both kind folders, the chosen `agent_tools`, and the docs root and state folder in `additionalDirectories` (worktree sessions use the main checkout's tree). Rules from a previous configuration that no longer apply are removed.
 
 `bm.py` calls need no rule: the plugin's guard hook allows its exact commands, except `bm.py queue requeue|drop`, the user's override of stuck BM work, which it always asks the user for.
 

@@ -26,15 +26,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import backlog  # noqa: E402
 import check_backlog  # noqa: E402
-from config import CONFIG_NAME, DEFAULTS, PLUGIN_ROOT, ConfigError, Project, _git, _merge, main_checkout  # noqa: E402
+from config import (CONFIG_NAME, DEFAULTS, LEGACY_SOURCES, PLUGIN_ROOT, ConfigError, Project, _git, _merge,  # noqa: E402
+                    main_checkout)
 
-# Read tools each external source needs; they match the BM agents' `tools` lists.
-SOURCE_TOOLS = {
-    "jira": ["mcp__claude_ai_Atlassian_MCP__getAccessibleAtlassianResources",
-             "mcp__claude_ai_Atlassian_MCP__getJiraIssue"],
-    "m365": ["mcp__claude_ai_Microsoft_365__outlook_email_search",
-             "mcp__claude_ai_Microsoft_365__read_resource"],
-}
+MCP_TOOL = re.compile(r"^mcp__[A-Za-z0-9_.-]+__[A-Za-z0-9_.-]+$")
 INTEGRATION = ("development", "develop", "dev")
 RELEASE = ("master", "main", "production")
 PROPOSAL_FOLDERS = ("features", "proposals")
@@ -89,6 +84,11 @@ def detect(cwd):
     existing = _load_json(os.path.join(checkout, CONFIG_NAME), "backoffice configuration")
     cfg = _merge(DEFAULTS, existing)
     unknown = []
+    legacy = cfg.pop("sources", None)
+    if legacy is not None:
+        tools = cfg["agent_tools"] + [t for s in legacy for t in LEGACY_SOURCES.get(s, [])]
+        cfg["agent_tools"] = [t for i, t in enumerate(tools) if t not in tools[:i]]
+        unknown.append("agent_tools")
     if not existing:
         cfg["project"] = os.path.basename(checkout)
         remotes = (_git(["remote"], checkout) or "").split()
@@ -99,7 +99,7 @@ def detect(cwd):
         cfg["branches"] = {"integration": integration or "", "release": release or "", "remote": remote}
         if not release:
             unknown.append("branches")
-        unknown += ["home_platform", "platforms", "sources"]
+        unknown += ["home_platform", "platforms", "agent_tools"]
     if "folders" not in existing:
         docs = os.path.join(checkout, cfg["docs_root"])
         found = [f for f in PROPOSAL_FOLDERS if os.path.isdir(os.path.join(docs, f))]
@@ -120,7 +120,6 @@ def detect(cwd):
         "tracker_keys_in_branches": [k for k, _ in keys.most_common(5)],
         "existing_backlogs": backlogs,
         "languages": sorted(os.listdir(os.path.join(PLUGIN_ROOT, "templates"))),
-        "sources": sorted(SOURCE_TOOLS),
     }, indent=2, ensure_ascii=False))
     return 0
 
@@ -172,11 +171,11 @@ def _check(cfg):
         raise Refused("tracker.key_regex: %s" % e)
     if not os.path.isdir(os.path.join(PLUGIN_ROOT, "templates", str(cfg["language"]))):
         raise Refused("language %r has no templates" % cfg["language"])
-    if not isinstance(cfg["sources"], list):
-        raise Refused('sources must be a list, e.g. ["jira"]')
-    bad = [s for s in cfg["sources"] if s not in SOURCE_TOOLS]
-    if bad:
-        raise Refused("unknown sources: %s (known: %s)" % (", ".join(map(str, bad)), ", ".join(sorted(SOURCE_TOOLS))))
+    if "sources" in cfg:
+        raise Refused("sources was replaced by agent_tools: list the MCP tool names instead")
+    tools = cfg["agent_tools"]
+    if not isinstance(tools, list) or not all(isinstance(t, str) and MCP_TOOL.match(t) for t in tools):
+        raise Refused('agent_tools must list exact MCP tool names, e.g. ["mcp__atlassian__getJiraIssue"]')
     if not isinstance(cfg["platforms"], dict) or any(not isinstance(v, list) for v in cfg["platforms"].values()):
         raise Refused("platforms maps a CSV value to a list of plan names")
 
@@ -202,9 +201,7 @@ def _exclude(checkout, state_dir):
 
 def _grants(project):
     """(allow rules, additional directories) the background agents need. Edit rules also cover Write."""
-    rules = ["Edit(/%s/**)" % project.root(kind) for kind in project.kinds]
-    for source in project.cfg["sources"]:
-        rules += SOURCE_TOOLS[source]
+    rules = ["Edit(/%s/**)" % project.root(kind) for kind in project.kinds] + project.agent_tools()
     return rules, [project.docs, project.state]
 
 

@@ -1,7 +1,7 @@
 ---
 name: backoffice-manager-proposals
 description: Writes the documents of one proposal entry (description, analysis, plans, implementation report) from the session transcript and the packet. Spawned only through the backoffice Stop hook with a "BM HANDOFF" packet of queue items; never call it by hand. Never changes code, never analyses or plans, never touches backlog.csv.
-tools: Read, Write, Edit, Glob, Grep, Bash, Skill, mcp__claude_ai_Atlassian_MCP__getAccessibleAtlassianResources, mcp__claude_ai_Atlassian_MCP__getJiraIssue, mcp__claude_ai_Microsoft_365__outlook_email_search, mcp__claude_ai_Microsoft_365__read_resource
+disallowedTools: Agent, WebFetch, WebSearch, NotebookEdit
 model: sonnet
 effort: medium
 background: true
@@ -19,7 +19,7 @@ A proposal describes a change to the system. It usually comes from an external r
 
 | Event | Document | File skill |
 |---|---|---|
-| `new` | `description.md` | `backoffice:proposal-description` |
+| `new`, `reclassify` | `description.md` | `backoffice:proposal-description` |
 | `analysis-done` | `analysis.md` | `backoffice:proposal-analysis` |
 | `plan-approved` | `plan.md`, `plan-<platform>.md` | `backoffice:proposal-plan` |
 | `plan-changed` | annex, or direct edit of a non-deliverable document | `backoffice:proposal-plan` |

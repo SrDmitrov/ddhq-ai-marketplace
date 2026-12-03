@@ -30,22 +30,22 @@ An item is stuck when it has no source conversation after 10 minutes, was dispat
 
 ## Events
 
-Row events (script only): `picked`, `unpicked`, `planning-started` (bugs), `implementation-started`, `tech-priority-set`, `tech-priority-cleared`, `qa-started`, `merged`, `reopened`, `back-to-diagnosis` (bugs) / `back-to-analysis` (proposals), `deployed`, `closed`, `rename`, `reclassify`, `sync`.
+Row events (script only): `picked`, `unpicked`, `planning-started` (bugs), `implementation-started`, `tech-priority-set`, `tech-priority-cleared`, `qa-started`, `merged`, `reopened`, `back-to-diagnosis` (bugs) / `back-to-analysis` (proposals), `deployed`, `closed`, `rename`, `sync`.
 
-Document events (row part by the script, documents by a BM): `new`, `diagnosis-done` (bugs) / `analysis-done` (proposals), `plan-approved`, `plan-changed`, `feedback-opened` / `feedback-settled` (a round per other platform in `<entry>/feedback/<date>/<platform>_<N>.md`: the message, then its answer), `implemented`, `amend`.
+Document events (row part by the script, documents by a BM): `new`, `diagnosis-done` (bugs) / `analysis-done` (proposals), `plan-approved`, `plan-changed`, `feedback-opened` / `feedback-settled` (a round per other platform in `<entry>/feedback/<date>/<platform>_<N>.md`: the message, then its answer), `implemented`, `amend`, `reclassify` (only from `created`: moves the folder and row to the other kind, whose BM rewrites `description.md` as for `new`).
 
 Transitions, required fields and board columns live in [kinds.json](kinds.json). Lifecycle: `implementation` -> `qa` -> `merged` -> `deployed`. `merged` is allowed only from `qa`; `qa-started` also moves a merged entry back to `qa` after a late bug, and `reopened` goes from `qa` or `merged` to `implementation`. `back-to-diagnosis` (bugs) / `back-to-analysis` (proposals) moves an `implementation` or `qa` entry back to `diagnosis` / `analysis` and keeps its branch, so it goes through the protocol again. `unpicked` returns a picked entry nobody worked on to `created` (from `diagnosis` or `plan` for bugs, `analysis` for proposals). `closed` ends an entry without a code change (`already-fixed`, `not-reproducible`, `duplicate`, `wont-fix`) and writes `closure.md`; it is allowed from `created`, `diagnosis` and `plan` (bugs) or `created` and `analysis` (proposals).
 
 ## Setup in a project
 
 1. Install the plugin from the `ddhq-mkpl` marketplace. Until a project has `.claude/backoffice.json`, every hook exits silently.
-2. In the project, run `/backoffice:setup` once. It detects what git can tell (main checkout, branches, tracker keys in branch names, existing backlogs), asks for the rest (platforms, sources, tracker), then:
+2. In the project, run `/backoffice:setup` once. It detects what git can tell (main checkout, branches, tracker keys in branch names, existing backlogs), asks for the rest (platforms, the MCP tools the agents may read, tracker), then:
    - writes `.claude/backoffice.json` (commit it: it is project configuration);
    - creates `<docs_root>/bugs/` and `<docs_root>/features/` with an empty `backlog.csv`, or validates an existing backlog;
    - adds the state folder (`.backoffice/`: queue, locks, logs with full session transcripts) and `.claude/settings.local.json` to `.git/info/exclude`;
-   - merges into `.claude/settings.local.json` what background agents cannot ask for: `Edit` on both kind folders, the read tools of the enabled sources, and the docs root and state folder in `additionalDirectories`.
+   - merges into `.claude/settings.local.json` what background agents cannot ask for: `Edit` on both kind folders, the MCP tools enabled in `agent_tools`, and the docs root and state folder in `additionalDirectories`.
 
-Run it again to change the configuration; rules the previous configuration produced and no longer needs are removed. `bm.py` calls need no permission rule: the guard hook allows its exact commands and nothing else.
+Run it again to change the configuration; rules the previous configuration produced and no longer needs are removed. `bm.py` calls need no permission rule: the guard hook allows its exact commands and nothing else. The BM agents inherit the session's MCP tools, but the guard lets them call only those in `agent_tools`.
 
 Folders: `folders` in the config names each kind's folder (`bugs` and `features` for new projects). A config without `folders` keeps the kind names (`bugs`, `proposals`).
 
