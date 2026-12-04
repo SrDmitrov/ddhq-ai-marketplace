@@ -27,6 +27,16 @@ Sources: the agents read only the MCP tools that setup enabled (`agent_tools` in
 
 Screenshots: save them into the screenshot folder (`screenshots_dir`, `screenshots/` by default) and leave them there. Never copy them into an entry yourself: the BM moves those the session took for the entry into `evidences/` on the entry's next document event. When the transcript does not say what a screenshot shows, say it in `facts`. QA screenshots are the exception: the `qa` skill files them.
 
+## Protocol
+
+A normal flow runs every phase in order: description, analysis, plan, implementation. Each phase needs its own go-ahead from the user; a combined request ("analyse and build it") starts only the first one.
+
+- Present the analysis (scope, approach, impact, priority) and let the user confirm or correct it. Only then submit `analysis-done`.
+- Start planning (plan mode) only when the user asks for it after that.
+- Skip or merge phases only when the user says so for this entry.
+- When planning starts for an entry before its plan, a hook reminds you of this.
+- An analysis recorded before the user confirmed it: tell the user; the next `analysis-done`, once confirmed, rewrites it.
+
 ## QA in the plan
 
 Before an entry's plan is approved, ask the user with AskUserQuestion which QA they want:
@@ -52,7 +62,7 @@ The backlog column `pr_status` (`draft`, `open`, `rc` for changes requested, `me
 | `new` | A proposal arrives (email, Jira issue, user) and no entry exists. | `priority` only if the source states one; `report_date` if not today; `refs` for several references; `sources`; `facts` |
 | `picked` | The user picks a `created` proposal to work on. | — |
 | `unpicked` | From `analysis` back to `created`, on the user's word: the proposal was picked but nobody worked on it yet, so it returns to the backlog. Documents and branch stay. | — |
-| `analysis-done` | The analysis is settled in the session. If the session skipped the analysis as simple and low-impact, do not submit this event. | `priority` (required when still empty); `facts` |
+| `analysis-done` | The user confirmed the analysis you presented (see Protocol). If the user agreed to skip the analysis as simple and low-impact, do not submit this event. | `priority` (required when still empty); `facts` |
 | `plan-approved` | The user approves the plan (ExitPlanMode accepted). | `plan_file`; `platforms`; `branch` if it exists |
 | `implementation-started` | The branch exists after the plan was approved without one. | `branch` |
 | `plan-changed` | An approved plan changes (platform feedback, PR changes). | `plan_file`; `platforms` if they change; `facts` |

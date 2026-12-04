@@ -10,7 +10,8 @@
     "UserPromptSubmit": [
       {
         "hooks": [
-          {"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/entry_mention.py\"", "timeout": 10}
+          {"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/entry_mention.py\"", "timeout": 10},
+          {"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/plan_start.py\"", "timeout": 10}
         ]
       }
     ],
@@ -25,6 +26,12 @@
         "matcher": "mcp__.*",
         "hooks": [
           {"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.py\"", "timeout": 10}
+        ]
+      },
+      {
+        "matcher": "EnterPlanMode",
+        "hooks": [
+          {"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/plan_start.py\"", "timeout": 10}
         ]
       },
       {

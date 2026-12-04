@@ -37,7 +37,7 @@
       "qa-started": {"type": "row", "from": ["implementation", "merged"], "status": "qa"},
       "merged": {"type": "row", "from": ["qa"], "status": "merged"},
       "reopened": {"type": "row", "from": ["qa", "merged"], "status": "implementation", "set": {"awaiting_feedback": "yes"}},
-      "back-to-diagnosis": {"type": "row", "from": ["implementation", "qa"], "status": "diagnosis"},
+      "back-to-diagnosis": {"type": "row", "from": ["plan", "implementation", "qa"], "status": "diagnosis"},
       "deployed": {"type": "row", "from": ["merged"], "status": "deployed"},
       "closed": {"type": "row", "from": ["created", "diagnosis", "plan"], "status": "closed", "fields": {"reason": "required", "note": "optional", "level": "optional"}},
       "rename": {"type": "row", "fields": {"refs": "required"}},
