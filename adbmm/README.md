@@ -85,7 +85,7 @@ Every tool call has an overall deadline (90 s; `run_steps` 600 s; `build_install
 
 ## Skill
 
-`emulator-tools` sets the tool order for emulator work: adbmm tools first, other MCPs that can build or run the app (such as Android Studio) only after asking the user, and never `adb`, `emulator` or `./gradlew` from Bash. It overrides project rules that send builds to another tool, for emulator work only.
+`how-to-use-adbmm` is the how-to guide for adbmm. The agent must load it before the first adbmm tool call; the server instructions say so. The main agent does not call adbmm tools itself: it delegates emulator work to a worker subagent on Sonnet, which loads the skill and runs the tools. The skill also sets the tool order for emulator work: adbmm tools first, other MCPs that can build or run the app (such as Android Studio) only after asking the user, and never `adb`, `emulator` or `./gradlew` from Bash. It overrides project rules that send builds to another tool, for emulator work only.
 
 ## Permissions
 

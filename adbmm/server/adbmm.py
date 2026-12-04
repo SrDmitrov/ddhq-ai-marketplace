@@ -44,6 +44,8 @@ INSTRUCTIONS = """\
 adb emulator control.
 
 Rules:
+- Load the `adbmm:how-to-use-adbmm` skill before the first adbmm tool call. It says how to \
+delegate emulator work to a worker subagent.
 - NEVER run `adb` or `emulator` from Bash, even when it looks like fewer turns. The Bash \
 sandbox cannot reach the adb server (127.0.0.1:5037), and the CLI bypasses the emulator-only \
 guard. Use list_devices (not `adb devices`), get_state/ui_tree (not `uiautomator dump`), \

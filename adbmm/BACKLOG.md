@@ -1,5 +1,8 @@
 # adbmm backlog
 
+## Important: road to 1.0
+- [ ] **⚠️ IMPORTANT: refactor the server and rebuild the MCP with a proper architecture before 1.0.** The server is one long, hard-to-read script (`server/adbmm.py`, ~2,500 lines). Split it into modules with clear ownership (device and emulator lifecycle, UI dump and selectors, actions, tracing, build and install, MCP tool registration) and keep the existing behavior and tests. Inspiration: [CursorTouch/Android-MCP](https://github.com/CursorTouch/Android-MCP/tree/master).
+
 ## Open: fixes and upgrades
 - [ ] **Default device shared across subagents.** `_session_device` is one global per server, and the main agent and all subagents share one server. When one subagent calls `use_device` or `start_emulator` (which sets the default when it spawns or reuses an emulator), other subagents' calls without `device` silently go to that emulator. MCP requests do not identify the calling agent, so a default per agent is impossible. Planned fix (breaking, 0.7.0): with more than one emulator up, `_resolve_device` refuses a call without `device` and lists the serials. With one emulator up it uses that one. `start_emulator` returns the serial and sets no default. Remove `use_device`, `_session_device` and its clearing in stop/kill. Update INSTRUCTIONS, the error hints and README. Tests: two emulators and no device give the error, one emulator resolves to it, `start_emulator` leaves the target unchanged.
 - [ ] **Unknown `mode` value:** error (current) or silent fallback to `optimal`? Decision pending.
