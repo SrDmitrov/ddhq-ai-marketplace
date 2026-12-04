@@ -3,7 +3,7 @@
 
 Main session:
   bm.py submit            read a BM HANDOFF packet on stdin, apply its row part, queue its document part
-  bm.py sync [--quiet] [--kind K]   refresh last_update, move finished folders, flag merges that skip QA
+  bm.py sync [--quiet] [--kind K]   refresh last_update and pr_status, move finished folders, flag merges that skip QA
   bm.py qa-report ENTRY   validate ENTRY/qa/results.json and render ENTRY/qa_report.html
   bm.py validate [--kind K] [--entry TITLE]
   bm.py queue             list open BM work, with stuck items flagged
@@ -21,24 +21,28 @@ import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import backlog  # noqa: E402
 import bmqueue  # noqa: E402
 import check_backlog  # noqa: E402
+import pull_request  # noqa: E402
 import qa_report  # noqa: E402
 import transcript  # noqa: E402
 from config import CHECKPOINT, CLOSURE, FINISHED, ConfigError, Project  # noqa: E402
 
 FIELDS = ("kind", "entry", "new", "event", "refs", "severity", "priority", "report_date", "branch", "platforms",
-          "reason", "note", "to", "with", "docs", "plan_file", "sources", "facts")
+          "reason", "note", "to", "with", "docs", "plan_file", "pr", "sources", "facts")
 MULTILINE = ("facts", "note")
-DOC_FIELDS = ("plan_file", "sources", "facts")
+DOC_FIELDS = ("plan_file", "pr", "sources", "facts")
 NONE_VALUES = ("", "none", "-")
 IMAGE_EXT = (".png", ".jpg", ".jpeg")
 QA_MERGED = {"implementation": "without QA: run QA, then submit merged",
              "qa": "while in QA: submit merged when QA is done"}
+PR_HINTS = {"rc": "(changes requested): address them; submit plan-changed if they change the plan",
+            "declined": "(closed without a merge): ask the user what happens to the entry"}
 
 
 class Refused(Exception):
@@ -268,6 +272,14 @@ def _load_row(project, kind, name):
 
 def submit_event(project, kind, event, ev, name, folder, packet):
     out = Change()
+    pr_state = None
+    if packet.get("pr"):
+        if pull_request.parse_url(packet["pr"]) != packet["pr"]:
+            raise Refused("`pr` must be a GitHub or Bitbucket pull request URL")
+        try:
+            pr_state = pull_request.status(packet["pr"])
+        except pull_request.PrError as e:
+            out.note("PR status not read (%s): pr_status stays until a sync reads it" % e)
     with backlog.locked(project, [kind]):
         rows, i = _load_row(project, kind, name)
         row = dict(rows[i])
@@ -303,6 +315,8 @@ def submit_event(project, kind, event, ev, name, folder, packet):
                          % (branch, status))
         for col, value in ev.get("set", {}).items():
             out.set(row, col, value)
+        if pr_state:
+            out.set(row, "pr_status", pr_state)
         out.set(row, "status", status)
         if event == "closed":
             reasons = project.close_reasons()
@@ -460,7 +474,7 @@ def submit_reclassify(project, kind, ev, name, folder, packet):
                    "last_update": today(), project.title_col(to): title, "branch": row["branch"],
                    project.level(to)["column"]: packet.get("level", ""), "status": status,
                    "awaiting_feedback": row["awaiting_feedback"], "technical_priority": row["technical_priority"],
-                   "platforms": row["platforms"]}
+                   "platforms": row["platforms"], "pr_status": row.get("pr_status", "")}
         validate_row(project, to, new_row)
         target = os.path.join(project.root(to), name)
         os.makedirs(project.root(to), exist_ok=True)
@@ -480,10 +494,62 @@ def submit_reclassify(project, kind, ev, name, folder, packet):
 
 # ---------- sync ----------
 
+def _read_pr(url):
+    try:
+        return pull_request.status(url), None
+    except pull_request.PrError as e:
+        return None, str(e)
+
+
+def pr_refresh(project, kinds):
+    """Read the PR of every unfinished entry whose pull-request.md links one not yet merged or declined, and write
+    changes to pr_status. Returns (change lines, attention lines). The entry status is never changed."""
+    targets = []
+    for entry in backlog.entries(project, kinds):
+        folder = entry["folder"]
+        if not folder or os.path.basename(os.path.dirname(folder)) == FINISHED or \
+                entry["row"].get("pr_status") in pull_request.FINAL:
+            continue
+        url = pull_request.url_of(folder)
+        if url:
+            targets.append((entry, url))
+    if not targets:
+        return [], []
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(_read_pr, [url for _, url in targets]))
+    out, attention = Change(), []
+    for kind in kinds:
+        mine = [(e, r) for (e, _), r in zip(targets, results) if e["type"] == kind]
+        if not mine:
+            continue
+        with backlog.locked(project, [kind]):
+            _, rows = backlog.read(project, kind)
+            changed = False
+            for entry, (value, error) in mine:
+                label = backlog.folder_label(entry)
+                if error:
+                    attention.append("- attention: %s: PR status not read: %s" % (label, error))
+                    continue
+                i = backlog.find_row(project, kind, rows, entry["title"])
+                if i is None or rows[i].get("pr_status", "") == value:
+                    continue
+                out.set(rows[i], "pr_status", value, label)
+                changed = True
+                hint = QA_MERGED.get(rows[i]["status"]) if value == "merged" else PR_HINTS.get(value)
+                if hint:
+                    attention.append("- attention: %s: PR %s %s" % (label, value, hint))
+            if changed:
+                backlog.write(project, kind, rows)
+    return out.lines, attention
+
+
 def sync(project, kinds, quiet=False):
-    """Refresh last_update, move finished folders; report attention lines (merge status is never set from git)."""
+    """Refresh last_update, move finished folders; report attention lines (merge status is never set from git).
+    Not quiet: also refresh pr_status."""
     out = Change()
     attention = []
+    if not quiet:
+        out.lines, attention = pr_refresh(project, kinds)
     hours = project.cfg["finish_after_hours"]
     stale = project.cfg["stale_after_days"]
     integration = merged_into(project, "integration")
@@ -632,7 +698,7 @@ def cmd_packet(project, ids):
         ev = project.event(kind, item["event"])
         lines.append("event %s (item %s) · documents: %s"
                      % (item["event"], item["id"], ", ".join(ev.get("docs") or []) or "as the event needs"))
-        for key in ("with", "plan_file", "sources", "docs", "facts"):
+        for key in ("with", "plan_file", "pr", "sources", "docs", "facts"):
             value = item["fields"].get(key)
             if value:
                 lines.append("  %s: %s" % (key, value.replace("\n", "\n    ")))

@@ -62,6 +62,9 @@ def check_row(project, kind, row, where):
     for col in ("awaiting_feedback", "technical_priority"):
         if row.get(col) not in ("yes", "no"):
             errors.append("%s: %s must be yes or no: %r" % (where, col, row.get(col)))
+    if row.get("pr_status", "") not in [""] + project.pr_statuses():
+        errors.append("%s: pr_status must be empty or one of %s: %r"
+                      % (where, ", ".join(project.pr_statuses()), row.get("pr_status")))
     platforms = (row.get("platforms") or "").split()
     allowed = project.platforms()
     if not set(platforms) <= set(allowed) or len(platforms) != len(set(platforms)):

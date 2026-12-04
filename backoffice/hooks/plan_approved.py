@@ -5,26 +5,15 @@ status: `plan-approved` before implementation, `plan-changed` after. The nudge i
 repeats it if no plan event was submitted for that entry by the end of the turn (other hooks can end the turn early).
 """
 import json
-import subprocess
 import sys
 
-from _common import KINDS, emit, project_for, read_event
+from _common import KINDS, emit, plan_entries, project_for, read_event
 
 import backlog
 import bmlog
 import bmqueue
 
 AFTER_PLAN = ("implementation", "qa", "merged")
-SKIP = ("deployed", "closed")
-
-
-def current_branch(project):
-    try:
-        out = subprocess.run(["git", "-C", project.checkout, "rev-parse", "--abbrev-ref", "HEAD"],
-                             capture_output=True, text=True, timeout=5)
-        return out.stdout.strip() if out.returncode == 0 else ""
-    except (OSError, subprocess.SubprocessError):
-        return ""
 
 
 def update_nudges(project, fn):
@@ -52,9 +41,7 @@ def main():
     response = event.get("tool_response") if isinstance(event.get("tool_response"), dict) else {}
     text = response.get("plan") or inp.get("plan") or ""
     plan_file = inp.get("planFilePath") or response.get("filePath") or ""
-    active = [e for e in backlog.entries(project) if e["status"] not in SKIP and e["folder"]
-              and "/_finished/" not in e["folder"]]
-    hits = backlog.match_branch(current_branch(project), active) or backlog.match_text(text, active)
+    hits = plan_entries(project, text)
     if not hits:
         bmlog.log(project, event, "plan_approved.no_entry", plan_file=plan_file)
         return

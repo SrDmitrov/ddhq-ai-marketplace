@@ -129,7 +129,7 @@ class Project:
     def header(self, kind):
         k = self.kinds[kind]
         return ["jira_reference", "report_date", "last_update", k["title_column"], "branch", k["level"]["column"],
-                "status", "awaiting_feedback", "technical_priority", "platforms"]
+                "status", "awaiting_feedback", "technical_priority", "platforms", "pr_status"]
 
     def title_col(self, kind):
         return self.kinds[kind]["title_column"]
@@ -155,6 +155,9 @@ class Project:
 
     def close_reasons(self):
         return self.kinds_all["close_reasons"]
+
+    def pr_statuses(self):
+        return self.kinds_all["pr_statuses"]
 
     def branch_ref(self, which):
         b = self.cfg["branches"]

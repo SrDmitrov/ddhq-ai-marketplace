@@ -222,6 +222,10 @@ button.tile:hover { box-shadow: inset 0 0 0 2px var(--accent); }
 .card .flags { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .card .pill.techprio { background: var(--accent); color: var(--on-accent); font-size: 9px; padding: 2px 8px; text-transform: none; white-space: nowrap; }
 .card .pill.feedback { background: var(--text); color: var(--bg); font-size: 9px; padding: 2px 8px; text-transform: none; white-space: nowrap; }
+.pill.pr { background: transparent; border-color: var(--muted); color: var(--muted); text-transform: none; }
+.pill.pr.rc { border-color: var(--yellow); color: var(--yellow); }
+.pill.pr.merged { border-color: var(--accent); color: var(--accent); }
+.pill.pr.declined { border-color: var(--red); color: var(--red); }
 .pill.platform { background: transparent; border-color: var(--accent); color: var(--accent); text-transform: none; }
 .pill.critical { background: var(--red); border-color: color-mix(in srgb, var(--red) 65%, black); color: var(--on-accent); }
 .pill.high { background: var(--yellow); border-color: color-mix(in srgb, var(--yellow) 65%, black); color: var(--on-accent); }

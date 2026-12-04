@@ -32,9 +32,20 @@ An item is stuck when it has no source conversation after 10 minutes, was dispat
 
 Row events (script only): `picked`, `unpicked`, `planning-started` (bugs), `implementation-started`, `tech-priority-set`, `tech-priority-cleared`, `qa-started`, `merged`, `reopened`, `back-to-diagnosis` (bugs) / `back-to-analysis` (proposals), `deployed`, `closed`, `rename`, `sync`.
 
-Document events (row part by the script, documents by a BM): `new`, `diagnosis-done` (bugs) / `analysis-done` (proposals), `plan-approved`, `plan-changed`, `feedback-opened` / `feedback-settled` (a round per other platform in `<entry>/feedback/<date>/<platform>_<N>.md`: the message, then its answer), `implemented`, `amend`, `reclassify` (only from `created`: moves the folder and row to the other kind, whose BM rewrites `description.md` as for `new`).
+Document events (row part by the script, documents by a BM): `new`, `diagnosis-done` (bugs) / `analysis-done` (proposals), `plan-approved`, `plan-changed`, `pr-opened` (writes `pull-request.md`, the PR trace: link, current description, notes), `feedback-opened` / `feedback-settled` (a round per other platform in `<entry>/feedback/<date>/<platform>_<N>.md`: the message, then its answer), `implemented`, `amend`, `reclassify` (only from `created`: moves the folder and row to the other kind, whose BM rewrites `description.md` as for `new`).
 
 Transitions, required fields and board columns live in [kinds.json](kinds.json). Lifecycle: `implementation` -> `qa` -> `merged` -> `deployed`. `merged` is allowed only from `qa`; `qa-started` also moves a merged entry back to `qa` after a late bug, and `reopened` goes from `qa` or `merged` to `implementation`. `back-to-diagnosis` (bugs) / `back-to-analysis` (proposals) moves an `implementation` or `qa` entry back to `diagnosis` / `analysis` and keeps its branch, so it goes through the protocol again. `unpicked` returns a picked entry nobody worked on to `created` (from `diagnosis` or `plan` for bugs, `analysis` for proposals). `closed` ends an entry without a code change (`already-fixed`, `not-reproducible`, `duplicate`, `wont-fix`) and writes `closure.md`; it is allowed from `created`, `diagnosis` and `plan` (bugs) or `created` and `analysis` (proposals).
+
+## Plan QA
+
+Before an entry's plan is approved, the session asks which QA the user wants (`full`: the `qa` skill with its report; `light`: in-session checks recorded in `qa/results.json`; `none`, with the reason) and writes a `## QA` section into the plan: type, when QA starts, cases and who runs each. A PreToolUse hook on ExitPlanMode denies a plan for an entry before implementation that has no QA heading. The BM renders it under `Verificación` › `QA` in `plan.md`, and the `qa` skill starts from those cases.
+
+## Pull requests
+
+`pr-opened` records the PR link; the BM writes `pull-request.md`. The backlog column `pr_status` (`draft`, `open`, `rc` for changes requested, `merged`, `declined`) is read from the host at session start (startup and resume) and on `sync`, for every unfinished entry whose PR is not merged or declined yet. A change prints a line, and `merged`, `rc` and `declined` add an attention line for the session. The status never changes the entry status: `merged` stays a session event, after QA.
+
+- GitHub: `gh pr view`, with the `gh` login.
+- Bitbucket Cloud: the REST API, with `BITBUCKET_TOKEN` in the environment: a workspace or repository access token (Bearer), or an Atlassian API token with `BITBUCKET_USER` set to its account email (Basic). Without it, an attention line says the status was not read.
 
 ## Setup in a project
 
@@ -55,7 +66,7 @@ Requirements: Python 3.8+ as `python3`, git. Standard library only.
 
 ```
 bm.py submit                      packet on stdin (main session, through the handoff skills)
-bm.py sync [--kind K] [--quiet]   dates from files, _finished/ moves, attention lines (never sets merged)
+bm.py sync [--kind K] [--quiet]   dates from files, pr_status (not with --quiet), _finished/ moves, attention lines (never sets merged)
 bm.py validate [--kind K] [--entry SLUG]
 bm.py qa-report <entry>           validate <entry>/qa/results.json, write <entry>/qa_report.html
 bm.py queue                       open BM work, stuck items flagged

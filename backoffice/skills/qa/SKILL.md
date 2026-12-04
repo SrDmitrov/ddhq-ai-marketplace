@@ -1,11 +1,11 @@
 ---
 name: qa
-description: Run QA on backoffice entries (bugs or proposals) in the main session. Use when the user asks for QA, to test the flows of a bug or proposal entry, to build or run a QA plan, to re-test a merged entry after a late bug, or when a backoffice nudge or sync line says an entry needs QA.
+description: Run QA on backoffice entries (bugs or proposals) in the main session. Use when the user asks for QA, to test the flows of a bug or proposal entry, to build or run a QA plan, to re-test a merged entry after a late bug, to record a light QA the plan defines, or when a backoffice nudge or sync line says an entry needs QA.
 ---
 
 # QA
 
-You run the QA of one or a few entries from plan to report, in the main session. There is no background agent. The result is `<entry>/qa/results.json`, evidence files, and `<entry>/qa_report.html`, published as an artifact.
+You run the QA of one or a few entries from plan to report, in the main session. There is no background agent. The result is `<entry>/qa/results.json`, evidence files and, for a full QA, `<entry>/qa_report.html`, published as an artifact.
 
 Handoff events go through `bug-handoff` or `proposal-handoff`, by kind. Never edit `backlog.csv` or entry documents yourself. Fix no code during QA.
 
@@ -37,6 +37,14 @@ Case id: `<PLAT>-<GRP>-NN` with PLAT = `BE`, `AND`, `IOS`, `WEB`. Example: `AND-
 
 `manual: true` marks a case the user verified without recorded evidence.
 
+## QA type
+
+The plan's QA section (`Verificación` › `QA` in `plan.md`) sets the type, when QA starts and the first cases. A plan without one: ask the user for the type.
+
+- `full`: the whole procedure.
+- `light`: the cases are the plan's, approved with it. Do step 0, write the cases into `results.json` as `not run` (no Explore mapping, no test-data file, no report, no approval), run steps 2 to 5 as needed, and report as in step 6.3 without a link. No `qa_report.html` and no artifact unless the user asks for the report.
+- `none`: nothing to run. Tell the user, and submit `merged` when the PR merges.
+
 ## Procedure
 
 ### 0. Scope
@@ -50,7 +58,7 @@ Case id: `<PLAT>-<GRP>-NN` with PLAT = `BE`, `AND`, `IOS`, `WEB`. Example: `AND-
 ### 1. Plan (approval gate)
 
 1. Use an Explore subagent to map the changed flows with file:line facts.
-2. Write cases for the home platform and each platform in the entry's `platforms`. Group by area. Fields: refs, priority, preconditions, steps, expected.
+2. Start from the plan's QA cases, then add cases for the home platform and each platform in the entry's `platforms`. Group by area. Fields: refs, priority, preconditions, steps, expected.
    - P0: the change itself, money, data. P1: other changed behavior. P2: smoke.
    - Add regression smoke on the touched flows.
    - List known issues so nobody reports them as regressions.

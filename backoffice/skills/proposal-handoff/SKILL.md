@@ -1,6 +1,6 @@
 ---
 name: proposal-handoff
-description: Record a proposal (feature or change request) event in the backoffice (the proposals folder, `features` by default, and its backlog). Use when a proposal is requested, picked, analysed, its plan is approved or changed, its branch is created, feedback with another platform opens or settles, it is implemented, enters QA, is merged, reopened or deployed, it goes back to analysis, it goes back to the backlog unworked, it is dropped without a code change, it gets a tracker reference, it turns out to be a bug, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
+description: Record a proposal (feature or change request) event in the backoffice (the proposals folder, `features` by default, and its backlog). Use when a proposal is requested, picked, analysed, its plan is approved or changed, its branch is created, its pull request opens, feedback with another platform opens or settles, it is implemented, enters QA, is merged, reopened or deployed, it goes back to analysis, it goes back to the backlog unworked, it is dropped without a code change, it gets a tracker reference, it turns out to be a bug, its documents need late facts or corrections, or a backlog sync is asked. Also when a backoffice nudge names it.
 ---
 
 # Proposal handoff
@@ -27,6 +27,24 @@ Sources: the agents read only the MCP tools that setup enabled (`agent_tools` in
 
 Screenshots: save them into the screenshot folder (`screenshots_dir`, `screenshots/` by default) and leave them there. Never copy them into an entry yourself: the BM moves those the session took for the entry into `evidences/` on the entry's next document event. When the transcript does not say what a screenshot shows, say it in `facts`. QA screenshots are the exception: the `qa` skill files them.
 
+## QA in the plan
+
+Before an entry's plan is approved, ask the user with AskUserQuestion which QA they want:
+
+- `full`: the `qa` skill with its report, published as an artifact.
+- `light`: the session runs the plan's cases (manual checks, logs) and the `qa` skill records them in `qa/results.json`, without a report.
+- `none`: no QA; the plan says why.
+
+Then give the plan a `## QA` section: the type, when QA starts (for example after the last implementation commit, before the PR), and the cases: flow, platform, expected result, and who runs each (agent or user). For `none`, write `none: <why>` under the heading. A hook denies ExitPlanMode for an entry's plan without a QA heading.
+
+When QA is due as the plan says: submit `implemented` if not done yet, then `qa-started`, then run the `qa` skill. With `none`: submit `qa-started`, and `merged` when the PR merges.
+
+## Pull request
+
+When a PR for the entry exists, submit `pr-opened`. The BM writes `pull-request.md`, the trace of the PR: its link, its current description and what the user wants kept with it. When the description changes or the user adds something to keep, submit `amend` with `docs: pull-request.md` and the new content in `facts`.
+
+The backlog column `pr_status` (`draft`, `open`, `rc` for changes requested, `merged`, `declined`) is read from the PR host at session start and on `sync`; never set it. GitHub uses `gh`. Bitbucket needs `BITBUCKET_TOKEN` in the environment (with `BITBUCKET_USER`, the account email, for an Atlassian API token); without it, an attention line says the status was not read. A PR attention line is a reminder: `merged` stays your event, after QA.
+
 ## Events
 
 | Event | When | Fields |
@@ -41,7 +59,8 @@ Screenshots: save them into the screenshot folder (`screenshots_dir`, `screensho
 | `feedback-opened` / `feedback-settled` | The entry is blocked on another platform: a report or questions go to it or arrive from it (opened) / every awaited answer arrived (settled). Each round is recorded in `feedback/`. An answer that leaves the exchange open: `amend` naming its round document; an answer that starts a new round: `feedback-settled`, then `feedback-opened`. | `with` (the other platforms of the exchange); `sources` where the message or answer lives, if not in the session; `facts` |
 | `tech-priority-set` / `tech-priority-cleared` | The technical team marks / unmarks the entry as technical priority, whatever its priority. | — |
 | `implemented` | The implementation is complete, tested and committed. | `facts` (branch, commits, adjustments, pending work on other platforms) |
-| `qa-started` | Implementation is ready for QA, or a merged entry needs QA again after a late bug. Run the `qa` skill. | — |
+| `pr-opened` | A pull request for the entry exists (draft or open), opened in the session or by the user. | `pr` (the PR URL); `facts` with the PR description when the session does not show it |
+| `qa-started` | QA starts as the plan's QA section says, or a merged entry needs QA again after a late bug. Run the `qa` skill with the plan's QA type. | — |
 | `merged` / `reopened` / `deployed` | The PR is merged into the integration branch, after QA / from `qa` or `merged`; from `qa` only on the user's word, or for a finding that needs re-planning (then `plan-changed` with an annex) / the change runs in production. | — |
 | `back-to-analysis` | From `implementation` or `qa`, on the user's word: work started before the protocol, or a finding invalidates the analysis, not only the plan. The branch stays recorded. Then follow the protocol again: `analysis-done`, `plan-approved` (rewrites `plan.md`). | — |
 | `closed` | The proposal ends without a code change, from `created` or `analysis`. | `reason`: `already-fixed`, `not-reproducible`, `duplicate` or `wont-fix`; `note` |
@@ -53,7 +72,7 @@ Proposals have no planning event: the entry stays in `analysis` until the plan i
 
 Fields: `platforms` are the other platforms the plan touches (the keys of `platforms` in `.claude/backoffice.json`); `sources` are files, tracker keys, email subject/sender/date or thread hints; `facts` hold only what the transcript cannot show (a decision taken outside the session, a PR state). They state facts, never how to write a document: the agents follow their templates (a reporter's cause or fix stays out of a bug's `description.md`). Before a substantial `amend` of a non-deliverable document (deployment plan, procedure), get the user's approval and say so in `facts`.
 
-Sync: when the user asks to refresh the backlog, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bm.py" sync` and relay its changes and attention lines. Sync never sets `merged` or `deployed`; ask the user.
+Sync: when the user asks to refresh the backlog, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bm.py" sync` and relay its changes and attention lines. Sync refreshes `pr_status`; it never sets `merged` or `deployed`: ask the user.
 
 ## Queue
 

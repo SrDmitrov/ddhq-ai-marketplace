@@ -33,6 +33,7 @@
       "tech-priority-set": {"type": "row", "from": ["created", "diagnosis", "plan", "implementation", "qa", "merged"], "set": {"technical_priority": "yes"}},
       "tech-priority-cleared": {"type": "row", "from": ["created", "diagnosis", "plan", "implementation", "qa", "merged"], "set": {"technical_priority": "no"}},
       "implemented": {"type": "doc", "from": ["implementation", "qa"], "docs": ["solution_report.md"], "model": "sonnet", "effort": "medium"},
+      "pr-opened": {"type": "doc", "from": ["implementation", "qa", "merged"], "docs": ["pull-request.md"], "fields": {"pr": "required"}, "model": "sonnet", "effort": "medium"},
       "qa-started": {"type": "row", "from": ["implementation", "merged"], "status": "qa"},
       "merged": {"type": "row", "from": ["qa"], "status": "merged"},
       "reopened": {"type": "row", "from": ["qa", "merged"], "status": "implementation", "set": {"awaiting_feedback": "yes"}},
@@ -78,6 +79,7 @@
       "tech-priority-set": {"type": "row", "from": ["created", "analysis", "implementation", "qa", "merged"], "set": {"technical_priority": "yes"}},
       "tech-priority-cleared": {"type": "row", "from": ["created", "analysis", "implementation", "qa", "merged"], "set": {"technical_priority": "no"}},
       "implemented": {"type": "doc", "from": ["implementation", "qa"], "docs": ["implementation_report.md"], "model": "sonnet", "effort": "medium"},
+      "pr-opened": {"type": "doc", "from": ["implementation", "qa", "merged"], "docs": ["pull-request.md"], "fields": {"pr": "required"}, "model": "sonnet", "effort": "medium"},
       "qa-started": {"type": "row", "from": ["implementation", "merged"], "status": "qa"},
       "merged": {"type": "row", "from": ["qa"], "status": "merged"},
       "reopened": {"type": "row", "from": ["qa", "merged"], "status": "implementation", "set": {"awaiting_feedback": "yes"}},
@@ -90,5 +92,6 @@
       "sync": {"type": "sync"}
     }
   },
+  "pr_statuses": ["draft", "open", "rc", "merged", "declined"],
   "close_reasons": ["already-fixed", "not-reproducible", "duplicate", "wont-fix"]
 }

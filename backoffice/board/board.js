@@ -65,6 +65,11 @@
     if (flags.childElementCount) top.append(flags);
     card.append(top, el("div", "title", x[k.titleField]));
     if (x.branch) card.append(el("div", "branch", x.branch.split(" ").join("\n")));
+    if (x.pr_status) {
+      const row = el("div", "chips");
+      row.append(el("span", `pill pr ${x.pr_status}`, `PR ${x.pr_status}`));
+      card.append(row);
+    }
     const platforms = x.platforms.split(" ").filter(Boolean);
     if (platforms.length) {
       const row = el("div", "chips");

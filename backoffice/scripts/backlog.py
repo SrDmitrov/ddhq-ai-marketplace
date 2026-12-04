@@ -54,7 +54,7 @@ def write_atomic(path, text):
 
 
 # Columns added after v1, with the value old rows get.
-ADDED_COLUMNS = {"technical_priority": "no"}
+ADDED_COLUMNS = {"technical_priority": "no", "pr_status": ""}
 
 
 def csv_path(project, kind):
