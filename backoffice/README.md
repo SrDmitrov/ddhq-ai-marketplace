@@ -42,6 +42,8 @@ Before an entry's plan is approved, the session asks which QA the user wants (`f
 
 ## Pull requests
 
+`create-pr-bitbucket` opens a Bitbucket PR for an entry from the main session through the Atlassian MCP: it follows the shared `create-pr` procedure (branches, task from the entry, diff, the project's `docs/pr-template.md` or, after the user confirms, a stack default from `skills/create-pr/references/`, description), asks for draft or ready and the reviewers, creates the PR and submits `pr-opened`. Other providers (GitHub, GitLab) get their own `create-pr-<provider>` skill later.
+
 `pr-opened` records the PR link; the BM writes `pull-request.md`. The backlog column `pr_status` (`draft`, `open`, `rc` for changes requested, `merged`, `declined`) is read from the host at session start (startup and resume) and on `sync`, for every unfinished entry whose PR is not merged or declined yet. A change prints a line, and `merged`, `rc` and `declined` add an attention line for the session. The status never changes the entry status: `merged` stays a session event, after QA.
 
 - GitHub: `gh pr view`, with the `gh` login.
@@ -114,7 +116,7 @@ Hooks append to `<state_dir>/logs/<date>_<session>/events.jsonl` and archive BM 
 kinds.json              per kind: statuses, events, fields, board columns, agent, handoff skill
 config.example.json     project configuration template
 agents/                 backoffice-manager-bugs, backoffice-manager-proposals
-skills/                 setup, qa (shared QA harness, report template, platform references), backoffice-format (shared), bug-*/proposal-* handoff and file skills with templates
+skills/                 setup, qa (shared QA harness, report template, platform references), create-pr (shared PR procedure, stack templates) and create-pr-<provider>, backoffice-format (shared), bug-*/proposal-* handoff and file skills with templates
 hooks/                  hooks.json and the hook scripts
 scripts/                bm.py and its modules, setup.py, bm_report.py, board_server.py (MCP + HTTP)
 .mcp.json               starts board_server.py with each session

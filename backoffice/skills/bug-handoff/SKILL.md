@@ -51,7 +51,7 @@ When QA is due as the plan says: submit `implemented` if not done yet, then `qa-
 
 ## Pull request
 
-When a PR for the entry exists, submit `pr-opened`. The BM writes `pull-request.md`, the trace of the PR: its link, its current description and what the user wants kept with it. When the description changes or the user adds something to keep, submit `amend` with `docs: pull-request.md` and the new content in `facts`.
+To open the PR, use the provider skill for the remote (`create-pr-bitbucket` for Bitbucket); it submits `pr-opened` itself. When a PR for the entry exists otherwise, submit `pr-opened`. The BM writes `pull-request.md`, the trace of the PR: its link, its current description and what the user wants kept with it. When the description changes or the user adds something to keep, submit `amend` with `docs: pull-request.md` and the new content in `facts`.
 
 The backlog column `pr_status` (`draft`, `open`, `rc` for changes requested, `merged`, `declined`) is read from the PR host at session start and on `sync`; never set it. GitHub uses `gh`. Bitbucket needs `BITBUCKET_TOKEN` in the environment (with `BITBUCKET_USER`, the account email, for an Atlassian API token); without it, an attention line says the status was not read. A PR attention line is a reminder: `merged` stays your event, after QA.
 
