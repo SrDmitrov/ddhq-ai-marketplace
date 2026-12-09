@@ -3,9 +3,17 @@
 ## Goal
 
 Reduce the session-start token overhead of the adbmm MCP server by:
-1. **Extracting the usage guide to `HOW_TO_USE.md`** in `adbmm/` root, serving as the body for a future lazy-loaded skill (`how-to-use-adbmm`).
-2. **Trimming the server `INSTRUCTIONS` block** down to a minimal pointer (~4 lines), avoiding unneeded context in sessions that do not interact with Android emulators.
-3. **Trimming tool docstrings** across the 15 most verbose tools to be concise, surgical, and non-redundant.
+1. **Moving the usage guide into the `how-to-use-adbmm` skill.** Done in 0.10.0.
+2. **Trimming the server `INSTRUCTIONS`** to the core rules, avoiding unneeded context in sessions that do not interact with Android emulators. Done in 0.10.0.
+3. **Trimming tool docstrings** across the 15 most verbose tools to be concise, surgical, and non-redundant. Open.
+
+## Status (0.10.0)
+
+- The usage guide is the body of `skills/how-to-use-adbmm/SKILL.md` (about 7,300 chars), not a separate `HOW_TO_USE.md`. It has six sections: delegation to a worker subagent, tool precedence, observe and act, emulator lifecycle, build and deploy, trace.
+- The server instructions live in `server/INSTRUCTIONS.md` (about 660 chars), loaded by `adbmm.py` at start. They keep only: emulator-only, delegate emulator work to a Sonnet worker, every agent loads the skill, never run `adb`/`emulator`/`./gradlew` from Bash.
+- Claude Code cut the old instructions (5,421 chars) at about 4,200 chars, so the Trace section and the end of the `uninstall_app` rule never reached the agent. `test_instructions_fit_the_system_prompt_cap` keeps the file under 4,000 chars.
+- Safety rules (ask before `kill_emulator`, never paste tokens from logs, `uninstall_app` limits) moved into the skill. That is safe because `hooks/skill_gate.py` denies every adbmm tool call until the calling agent (main session or subagent) has loaded the skill.
+- Next: step 3, the tool docstrings. Remove what now repeats the skill.
 
 ---
 
@@ -46,9 +54,9 @@ Reduce the session-start token overhead of the adbmm MCP server by:
 
 ## Specification of Changes
 
-### 1. New Usage Guide (`adbmm/HOW_TO_USE.md`)
+### 1. Usage Guide (done in 0.10.0, as the skill body)
 
-Create `HOW_TO_USE.md` in the root of `adbmm` containing the consolidated guide:
+Original spec, kept for reference. The skill body covers it, except `run_steps` scripting, which stays in `RUN_STEPS.md`:
 - **Rules**: Exclusive tool usage; CLI/Bash sandbox restrictions.
 - **Tool Roles**: `get_state` as primary observation; `screenshot` as orientative; `tap`/`long_press` selector-first; `run_steps` batching.
 - **Selector Matching**: Exact (tier 1) → Substring (tier 2) → Fuzzy candidate listing (tier 3); suffix matching for `resource_id`; tap vs `wait_for` handling.
@@ -60,9 +68,9 @@ Create `HOW_TO_USE.md` in the root of `adbmm` containing the consolidated guide:
 - **Trace and Logging**: `trace_flow` lifecycle, tagging, HTTP logging inspection, sanitized persistence via `trace_save`.
 - **`run_steps` Scripting**: Overview of batching format, linking to `RUN_STEPS.md`.
 
-### 2. Trimmed Server `INSTRUCTIONS` (`adbmm/server/adbmm.py`)
+### 2. Trimmed Server `INSTRUCTIONS` (done in 0.10.0, see `server/INSTRUCTIONS.md`)
 
-Replace lines 42–116 with:
+Original proposal, superseded by the shipped file:
 
 ```python
 INSTRUCTIONS = """\
@@ -75,7 +83,7 @@ the adb server.\
 """
 ```
 
-### 3. Trimmed Tool Docstrings (`adbmm/server/adbmm.py`)
+### 3. Trimmed Tool Docstrings (`adbmm/server/adbmm.py`, open)
 
 - **`get_state`**:
   ```python
@@ -182,10 +190,10 @@ the adb server.\
 
 | Component | Before (est. tokens) | After (est. tokens) | Savings |
 |---|---|---|---|
-| INSTRUCTIONS block | ~1,800 | ~80 | ~1,720 |
-| Tool docstrings (15 trimmed tools) | ~1,200 | ~400 | ~800 |
-| **Total Always-Loaded** | **~3,000** | **~480** | **~2,520 (~84%)** |
-| `HOW_TO_USE.md` (on-demand) | 0 | ~1,500 (when activated) | — |
+| INSTRUCTIONS (5,421 to 660 chars, done) | ~1,800 | ~170 | ~1,630 |
+| Tool docstrings (15 trimmed tools, open) | ~1,200 | ~400 | ~800 |
+| **Total Always-Loaded** | **~3,000** | **~570** | **~2,430 (~81%)** |
+| Skill body (on demand, worker only) | ~550 | ~1,900 (when loaded) | — |
 
 ---
 
@@ -196,5 +204,5 @@ the adb server.\
    cd adbmm/server
    uv run --with pytest --with "pillow>=10,<12" --with mcp==1.28.1 pytest -q test_adbmm.py
    ```
-2. **Content Parity**: Verify that all operational rules, security restrictions, and syntax guides previously in `INSTRUCTIONS` exist in `HOW_TO_USE.md`.
+2. **Content Parity**: All rules previously in `INSTRUCTIONS` exist in the skill body (moved word for word in 0.10.0). Re-check after the docstring trim.
 3. **Stand-alone Usability**: Confirm trimmed docstrings contain sufficient guidance for straightforward tool invocations without requiring the skill for simple tasks.

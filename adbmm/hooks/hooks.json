@@ -1,0 +1,21 @@
+{
+  "description": "adbmm skill gate: every agent loads the how-to-use-adbmm skill before its first adbmm tool call.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/skill_gate.py\"", "timeout": 10}
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "mcp__plugin_adbmm_adbmm__.*",
+        "hooks": [
+          {"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/skill_gate.py\"", "timeout": 10}
+        ]
+      }
+    ]
+  }
+}

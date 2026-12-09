@@ -40,87 +40,9 @@ from urllib.parse import urlsplit
 from mcp.server.fastmcp import FastMCP, Image
 from PIL import Image as PILImage, ImageDraw
 
-INSTRUCTIONS = """\
-adb emulator control.
-
-Rules:
-- Load the `adbmm:how-to-use-adbmm` skill before the first adbmm tool call. It says how to \
-delegate emulator work to a worker subagent.
-- NEVER run `adb` or `emulator` from Bash, even when it looks like fewer turns. The Bash \
-sandbox cannot reach the adb server (127.0.0.1:5037), and the CLI bypasses the emulator-only \
-guard. Use list_devices (not `adb devices`), get_state/ui_tree (not `uiautomator dump`), \
-network (not `cmd connectivity`/`svc`), run_steps to batch several actions in one call.
-- If no tool covers a need, tell the user. Do not fall back to the CLI.
-
-Roles: get_state is the primary observation (text). screenshot is orientative only \
-(downscaled by `scale`). Actions (tap, long_press) are selector-first.
-
-Dependencies:
-- A selector tap/long_press takes its own fresh UI dump: no get_state needed first.
-- Coordinates are device pixels: image coords x scale, or `center` from get_state/ui_tree.
-- screenshot refuses when credential fields are visible: use screenshot_masked.
-- screenshot needs save_as (caller names the file; saved under screenshots/, move it where needed) or view_only=True.
-- A tap result reports `pkg`: verify it is the target app, not a launcher or other app.
-
-Edge cases:
-- Compose labels sit on non-clickable child nodes; they are merged into the clickable \
-parent's `label`.
-- Matching is normalized (Unicode, accents, whitespace, case): exact, then substring. One hit \
-taps. Several hits, or only fuzzy hits, return candidates and tap nothing.
-- get_state ends with a `Text:` line: static text not already in an element label \
-(titles, status, empty-state and error messages).
-- Element lines carry widget state flags: [checked], [selected], [disabled]. An unlabelled \
-button shows its nearest labelled ancestor as `in "..."` (display only, not matchable).
-- get_state `Package:` is the dumped screen's package. An `Activity:` line flagged "window \
-focus differs" means focus lags the screen or a dialog/overlay is on top: trust the elements.
-- get_state modes apply to both lists (elements and Text): mode="optimal" (default) shows \
-max 10 entries per list and cuts lines at 80 chars; mode="full" shows max 20 per list, \
-uncut. Overflow ends with "+N more". Hidden elements stay tappable by selector. Use full \
-when a cut line or hidden entry matters (dialog questions, order summaries, long lists).
-- A `Screen: off` or `Screen: locked` line in get_state means call unlock(pin=...) before \
-anything else. launch_app fails with "No activities found" on a device never unlocked since boot.
-- Loading placeholders (shimmer) appear as empty nodes: observe again before acting.
-- Limit: Compose input fields without resource-id or content-desc cannot be detected \
-as sensitive.
-
-Emulator lifecycle:
-- start_emulator (normal mode) reuses an emulator that is already running and spawns only \
-if none is up. Headless mode always spawns its own emulator. reuse=False spawns a second \
-windowed emulator next to a running one (different AVD).
-- A headless emulator started by this server stops after ADBMM_IDLE_SHUTDOWN_MIN minutes \
-(default 5, 0 = off) with no adbmm tool call, and when the server exits. Its live flow ends \
-first; the flow log stays in trace_dir. A windowed one is left running.
-- When the QA run is done: trace_end, ask the user about trace_save, then stop_emulator every \
-headless emulator this server started. That stop needs no confirmation.
-- stop_emulator stops only emulators started by this server.
-- kill_emulator shuts down any emulator, including Android Studio's: ALWAYS ask the user \
-for confirmation before every call. Use force=True only after a normal kill left it running.
-
-Build and deploy:
-- Order: start_emulator (headless unless the user asks for a window), build_install, \
-launch_app, current_activity. If the app is not in the foreground, read logcat.
-- build_install builds and installs a debug variant (for example debug, devDebug) on the emulator only.
-- After the first build failure you may fix the cause and retry once. After the second \
-failure stop and report the log path to the user.
-- uninstall_app deletes the app and its data. Call it without asking only when build_install \
-failed with INSTALL_FAILED_UPDATE_INCOMPATIBLE (signature mismatch), then retry build_install. \
-Any other uninstall: ask the user first.
-
-Trace:
-- At the start of every QA flow call trace_flow(title, trace_dir) with a short flow title and the \
-session scratchpad as trace_dir. It records the device logcat from that moment into \
-logcat-<title>.log. One call per flow. Call trace_end when the flow is done. A flow also ends on \
-the next trace_flow, stop_emulator, kill_emulator and server exit.
-- trace_flow tags=[...] records only those tags, package=... only that app. Use them to keep \
-flow logs small (for example tags=["OkHttp", <app navigation tags>]).
-- If the app logs HTTP with OkHttp's HttpLoggingInterceptor, http_calls(title) lists the flow's \
-calls (status, ms, size, slow). marker_tags=[...] shows navigation lines between the calls. It \
-also reads .logcat files exported from Android Studio. For live inspection, suggest Android \
-Studio's Network Inspector to the user.
-- The raw logs can contain tokens and passwords. Never paste those values into replies or docs.
-- After the run, ask the user whether to keep the logs as evidence and where. If yes, call \
-trace_save with that path.
-"""
+# Sent to Claude Code at connect and shown in the system prompt. Claude Code cuts long text,
+# so test_adbmm.py caps its size.
+INSTRUCTIONS = (Path(__file__).parent / "INSTRUCTIONS.md").read_text(encoding="utf-8")
 
 mcp = FastMCP("adbmm", instructions=INSTRUCTIONS)
 

@@ -16,6 +16,16 @@ import adbmm  # noqa: E402
 APP = "es.example.app"
 LAUNCHER = "com.android.launcher3"
 
+# Claude Code cut the server instructions at ~4,200 characters (seen in session transcripts).
+INSTRUCTIONS_MAX_CHARS = 4000
+
+
+def test_instructions_fit_the_system_prompt_cap():
+    assert adbmm.INSTRUCTIONS.startswith("adb emulator control")
+    assert len(adbmm.INSTRUCTIONS) <= INSTRUCTIONS_MAX_CHARS, (
+        f"INSTRUCTIONS.md has {len(adbmm.INSTRUCTIONS)} chars; Claude Code cuts the text after "
+        f"~4,200. Keep it under {INSTRUCTIONS_MAX_CHARS} and move detail to the skill.")
+
 
 def node(text="", desc="", rid="", pkg=APP, clickable=False, bounds="[0,0][100,100]",
          password=False, children="", scrollable=False, focusable=False, checkable=False,

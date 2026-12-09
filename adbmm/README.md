@@ -85,7 +85,11 @@ Every tool call has an overall deadline (90 s; `run_steps` 600 s; `build_install
 
 ## Skill
 
-`how-to-use-adbmm` is the how-to guide for adbmm. The agent must load it before the first adbmm tool call; the server instructions say so. The main agent does not call adbmm tools itself: it delegates emulator work to a worker subagent on Sonnet, which loads the skill and runs the tools. The skill also sets the tool order for emulator work: adbmm tools first, other MCPs that can build or run the app (such as Android Studio) only after asking the user, and never `adb`, `emulator` or `./gradlew` from Bash. It overrides project rules that send builds to another tool, for emulator work only.
+`how-to-use-adbmm` is the how-to guide for adbmm: delegation, tool order, observing and acting on the UI, emulator lifecycle, build and deploy, and tracing. The agent must load it before the first adbmm tool call; the server instructions say so.
+
+The server instructions (`server/INSTRUCTIONS.md`) load in every session, so they hold only the core rules: delegate emulator work, load the skill, never use the CLI. Claude Code cuts long server instructions (seen at ~4,200 characters), and a test keeps the file under 4,000. The main agent does not call adbmm tools itself: it delegates emulator work to a worker subagent on Sonnet, which loads the skill and runs the tools. The skill also sets the tool order for emulator work: adbmm tools first, other MCPs that can build or run the app (such as Android Studio) only after asking the user, then stop and ask. The no-CLI rule (never `adb`, `emulator` or `./gradlew` from Bash) lives in the server instructions. It overrides project rules that send builds to another tool, for emulator work only.
+
+A hook enforces the load. Each agent (the main session or one subagent) must load the skill with the Skill tool before its first adbmm tool call. Until it does, `hooks/skill_gate.py` denies every adbmm call and tells the agent to load the skill and retry. Loading the skill writes a marker for that agent under `CLAUDE_PLUGIN_DATA`. The hook lets the call through if it hits an error. A skill opened by the user with a slash command does not count, because it is not a Skill tool call.
 
 ## Permissions
 
@@ -114,6 +118,13 @@ Suggested allowlist for the read-only tools, in `.claude/settings.json`:
 ```
 cd server
 uv run --with pytest --with "pillow>=10,<12" --with mcp==1.28.1 pytest -q test_adbmm.py
+```
+
+Skill gate hook:
+
+```
+cd hooks
+python3 -m unittest test_skill_gate -v
 ```
 
 See `BACKLOG.md` for open items.
