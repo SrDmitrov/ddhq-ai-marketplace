@@ -33,9 +33,19 @@ When a change or update to a plugin is finished:
    - major: breaking changes
 
    Bump only once per plugin per branch: further changes to the same plugin on the same branch reuse that bump (raise its level if a later change warrants it).
-2. **Commit** on the branch freely, without asking. Adding commits and amending them on the branch is allowed at any time.
-3. **Ask for confirmation before every push**, including the first `git push -u origin <branch>`. After amending a pushed commit, push with `--force-with-lease`, and only to the `feature/`, `bugfix/` or `chore/` branch. Plain force pushes, and any force push to `develop` or `main`, stay forbidden.
-4. **Open the PR** after the first approved push: `gh pr create --base develop`. The user reviews and merges it on GitHub. Never merge it yourself.
+2. **Commit locally** with `git commit`, freely, without asking, only on a `feature/`, `bugfix/` or `chore/` branch. Amending is allowed until the commit is pushed.
+3. **Ask for confirmation before every push.** Push through the GitHub MCP, never `git push`:
+   - New branch: `create_branch` from `develop` first.
+   - Send every file that differs from the remote branch (`git diff --name-status origin/<branch>`) with `push_files`, as one commit with the local commit message. Deleted files go through `delete_file`.
+   - Then realign the local branch with the remote: `git fetch origin && git reset --keep origin/<branch>`. The contents are identical; only the commit SHAs change.
+   - The MCP cannot rewrite a pushed commit. A local amend of a pushed commit reaches GitHub as a new commit at the next push.
+4. **Open the PR** after the first push, with `create_pull_request` (base `develop`). The user reviews and merges it on GitHub. Never merge it yourself.
+
+### Local git vs GitHub MCP
+
+- Local `git`: commits and amends.
+- GitHub MCP (`mcp__github__*`, declared in `.mcp.json`): pushes and every PR operation (`create_pull_request`, `update_pull_request`, reviews, comments). Never use `git push` or the `gh` CLI for these. If the MCP is not connected, stop and ask the user.
+- Everything else (diffs, status, log, local branches, fetch): whatever is simplest.
 
 ## Dev testing
 
