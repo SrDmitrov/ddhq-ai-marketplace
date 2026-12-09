@@ -70,7 +70,8 @@ Edge cases:
 ## 6. Trace
 
 - At the start of every QA flow call trace_flow(title, trace_dir) with a short flow title and the session scratchpad as trace_dir. It records the device logcat from that moment into logcat-<title>.log. One call per flow. Call trace_end when the flow is done. A flow also ends on the next trace_flow, stop_emulator, kill_emulator and server exit.
-- trace_flow tags=[...] records only those tags, package=... only that app. Use them to keep flow logs small (for example tags=["OkHttp", <app navigation tags>]).
-- If the app logs HTTP with OkHttp's HttpLoggingInterceptor, http_calls(title) lists the flow's calls (status, ms, size, slow). marker_tags=[...] shows navigation lines between the calls. It also reads .logcat files exported from Android Studio. For live inspection, suggest Android Studio's Network Inspector to the user.
+- trace_flow tags=[...] records only those tags, package=... only that app. Use them to keep flow logs small (for example tags=["okhttp.OkHttpClient", <app navigation tags>]). logcat takes package=... too.
+- OkHttp's HttpLoggingInterceptor logs at INFO with the tag okhttp.OkHttpClient (OkHttp before API 29). A logcat or trace priority of W or above hides it.
+- If the app logs HTTP with OkHttp's HttpLoggingInterceptor, http_calls(title) lists the flow's calls (status, ms, size, slow). CANCELED marks a call the client cancelled, counted apart from failed. marker_tags=[...] shows navigation lines between the calls. It also reads .logcat files exported from Android Studio. For live inspection, suggest Android Studio's Network Inspector to the user.
 - The raw logs can contain tokens and passwords. Never paste those values into replies or docs.
 - After the run, ask the user whether to keep the logs as evidence and where. If yes, call trace_save with that path.

@@ -77,9 +77,11 @@ A headless emulator started by the server stops when it is idle (see `ADBMM_IDLE
 
 Every tool call has an overall deadline (90 s; `run_steps` 600 s; `build_install` and `start_emulator` use their own timeouts) and returns `Error: <tool> timed out after Ns.` when it passes. The server logs one stderr line per call (tool, device, duration, outcome), visible in Claude Code's MCP log for the server.
 
-`trace_flow(title, trace_dir, tags=[...], package=...)` records only the given logcat tags and/or one app (by app uid, so an app restart keeps recording).
+`trace_flow(title, trace_dir, tags=[...], package=...)` records only the given logcat tags and/or one app (by app uid, so an app restart keeps recording). `logcat(..., package=...)` filters by app the same way.
 
-`http_calls(source, slow_ms=1500, marker_tags=[...])` summarizes the OkHttp calls of a flow: one line per call (time, method, path, status, ms, size, `SLOW`), then totals. `source` is a flow title, or a `.log`/`.txt` (`-v threadtime`) or `.logcat` (Android Studio export) file in the project or temp dir. `marker_tags` lines (for example the app's navigation tags) are shown between the calls. It needs the app's `HttpLoggingInterceptor` and never shows headers or bodies.
+A tool call with an argument the tool does not define fails with `<tool>: unknown argument(s) ...` and lists the accepted ones. FastMCP alone drops such arguments silently.
+
+`http_calls(source, slow_ms=1500, marker_tags=[...])` summarizes the OkHttp calls of a flow: one line per call (time, method, path, status, ms, size, `SLOW`), then totals. A call the client cancelled (`IOException: Canceled`) shows `CANCELED` and has its own count, apart from failed. `source` is a flow title, or a `.log`/`.txt` (`-v threadtime`) or `.logcat` (Android Studio export) file in the project or temp dir. `marker_tags` lines (for example the app's navigation tags) are shown between the calls. It needs the app's `HttpLoggingInterceptor` and never shows headers or bodies. Its default logger logs at INFO with the tag `okhttp.OkHttpClient` on API 29+ (`OkHttp` before), and `http_calls` reads both.
 
 `build_install(variant="debug", module="app")` runs `:<module>:install<Variant>`. Only debug variants are accepted, so release and signing tasks stay unreachable.
 

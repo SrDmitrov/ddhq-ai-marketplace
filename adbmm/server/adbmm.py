@@ -44,7 +44,29 @@ from PIL import Image as PILImage, ImageDraw
 # so test_adbmm.py caps its size.
 INSTRUCTIONS = (Path(__file__).parent / "INSTRUCTIONS.md").read_text(encoding="utf-8")
 
-mcp = FastMCP("adbmm", instructions=INSTRUCTIONS)
+
+
+class StrictFastMCP(FastMCP):
+    """FastMCP that refuses unknown tool arguments.
+
+    FastMCP's argument models ignore extra keys, so a misspelled or invented argument
+    (for example logcat(package=...) before it existed) ran with it silently dropped.
+    """
+
+    async def call_tool(self, name, arguments):
+        tool = self._tool_manager.get_tool(name)
+        if tool is not None:
+            known = tool.parameters.get("properties", {})
+            unknown = sorted(set(arguments or {}) - set(known))
+            if unknown:
+                raise ValueError(
+                    f"{name}: unknown argument(s) {', '.join(unknown)}. "
+                    f"Accepted: {', '.join(known) or 'none'}."
+                )
+        return await super().call_tool(name, arguments)
+
+
+mcp = StrictFastMCP("adbmm", instructions=INSTRUCTIONS)
 
 DEFAULT_TIMEOUT = 20.0
 MAX_TEXT_CHARS = 60000
@@ -1013,6 +1035,12 @@ HTTP_REQUEST_RE = re.compile(r"^--> (?!END )([A-Z]+) (\S+)")
 # "<-- 200 OK https://x/y (22ms, 6-byte body)"; HTTP/2 has no reason phrase.
 HTTP_RESPONSE_RE = re.compile(r"^<-- (\d{3})\b.*?(\S+) \((\d+)ms")
 HTTP_FAILED_RE = re.compile(r"^<-- HTTP FAILED: (.*)")
+# A call the client cancelled (debounce, screen left): not a server or network failure.
+HTTP_CANCELED_RE = re.compile(r"IOException: Canceled$")
+# HttpLoggingInterceptor's default logger tag. Before API 29 OkHttp logs with android.util.Log
+# as "OkHttp"; from API 29 (Android10Platform) it logs through java.util.logging, which
+# OkHttp's AndroidLogHandler maps to "okhttp.OkHttpClient".
+OKHTTP_TAGS = ("OkHttp", "okhttp.OkHttpClient")
 HTTP_BODY_BYTES_RE = re.compile(r"(\d+)-byte body")
 HTTP_SOURCE_SUFFIXES = {".log", ".txt", ".logcat"}
 HTTP_SOURCE_MAX_BYTES = 50 * 2**20
@@ -1102,7 +1130,7 @@ class HttpCall:
     tid: str
     method: str
     url: str
-    status: str = "no response"  # status code, "FAILED: <reason>" or "no response"
+    status: str = "no response"  # status code, "FAILED: <reason>", "CANCELED" or "no response"
     ok: bool = False
     ms: int | None = None
     req_bytes: int = 0
@@ -1155,7 +1183,7 @@ def _pair_http_calls(entries: list[LogEntry]) -> list[HttpCall]:
         return (same_thread or candidates or [None])[0]
 
     for entry in entries:
-        if entry.tag != "OkHttp":
+        if entry.tag not in OKHTTP_TAGS:
             continue
         message = entry.message.strip()
         size = HTTP_BODY_BYTES_RE.search(message)
@@ -1168,7 +1196,9 @@ def _pair_http_calls(entries: list[LogEntry]) -> list[HttpCall]:
         elif match := HTTP_FAILED_RE.match(message):
             call = open_call(None, entry.tid)
             if call:
-                call.status, call.open = f"FAILED: {match.group(1)}", False
+                reason = match.group(1).strip()
+                call.status = "CANCELED" if HTTP_CANCELED_RE.search(reason) else f"FAILED: {reason}"
+                call.open = False
                 last[entry.tid] = call
         elif match := HTTP_REQUEST_RE.match(message):
             call = HttpCall(entry.time, entry.tid, match.group(1), match.group(2))
@@ -1239,15 +1269,16 @@ def _http_report(
     for entry in entries:
         if entry.tag in marker_tags:
             rows.append(f"{entry.time} [{entry.tag}] {_cut(_mask_secrets(entry.message.strip())[0], 120)}")
-        elif entry.tag == "OkHttp" and HTTP_REQUEST_RE.match(entry.message.strip()):
+        elif entry.tag in OKHTTP_TAGS and HTTP_REQUEST_RE.match(entry.message.strip()):
             rows.append(call_line(next(by_request)))
 
-    failed = [c for c in calls if not c.open and not c.ok]
+    canceled = [c for c in calls if c.status == "CANCELED"]
+    failed = [c for c in calls if not c.open and not c.ok and c.status != "CANCELED"]
     pending = [c for c in calls if c.open]
     slow = [c for c in calls if c.ms is not None and c.ms > slow_ms]
     summary = (
-        f"Calls: {len(calls)} (ok {len(calls) - len(failed) - len(pending)}, failed {len(failed)}, "
-        f"no response {len(pending)}) | total {sum(c.ms or 0 for c in calls)} ms | "
+        f"Calls: {len(calls)} (ok {len(calls) - len(failed) - len(canceled) - len(pending)}, "
+        f"failed {len(failed)}, canceled {len(canceled)}, no response {len(pending)}) | total {sum(c.ms or 0 for c in calls)} ms | "
         f"total {kib(sum(c.req_bytes + c.resp_bytes for c in calls))} | slow (>{slow_ms} ms) {len(slow)}"
     )
     header = [f"Base URL: {main}" if main else "No OkHttp calls found."]
@@ -1822,12 +1853,15 @@ async def logcat(
     lines: int = 200,
     priority: str = "V",
     tag: str | list[str] | None = None,
+    package: str | None = None,
     clear_first: bool = False,
     device: str | None = None,
 ) -> str:
     """Dump recent logcat output (never streams — always `-d`). Capped at 500 lines.
 
-    tag: one tag or a list of tags (for example ["OkHttp", "NAVIGATION_PATH"]); other tags silent.
+    tag: one tag or a list of tags (for example ["okhttp.OkHttpClient", "NAVIGATION_PATH"]);
+    other tags silent. package: only that installed app's lines (by app uid).
+    HTTP logging (HttpLoggingInterceptor) is INFO: priority W or above hides it.
     """
     serial = await _resolve_device(device)
 
@@ -1842,6 +1876,8 @@ async def logcat(
 
     tags = [tag] if isinstance(tag, str) else tag
     filterspec = _logcat_filterspec(tags, priority) if tags else [f"*:{priority}"]
+    if package is not None:
+        filterspec.insert(0, f"--uid={await _package_uid(serial, package)}")
 
     args = ["logcat", "-d", "-t", str(lines), "-v", "threadtime", *filterspec]
     returncode, stdout_bytes, stderr_bytes = await _adb_shell(serial, args)
@@ -1860,7 +1896,8 @@ async def trace_flow(
 ) -> str:
     """Start recording the device logcat of one QA flow into trace_dir/logcat-<title>.log.
 
-    tags: record only these tags (for example ["OkHttp", "NAVIGATION_PATH"]). package: record
+    tags: record only these tags (for example ["okhttp.OkHttpClient", "NAVIGATION_PATH"]; OkHttp
+    logs as "OkHttp" before API 29). package: record
     only that installed app's lines (by app uid, so an app restart keeps recording). Both
     unset records everything.
 
@@ -1964,7 +2001,9 @@ async def http_calls(source: str, slow_ms: int = 1500, marker_tags: list[str] | 
 
     source: a flow title (its latest log), or a .log/.txt (threadtime) or .logcat (Android
     Studio export) file in the project or temp dir. Needs the app's OkHttp
-    HttpLoggingInterceptor. Call line: time METHOD path status ms size [SLOW over slow_ms].
+    HttpLoggingInterceptor (tag okhttp.OkHttpClient, or OkHttp before API 29).
+    Call line: time METHOD path status ms size [SLOW over slow_ms]; status CANCELED is a call
+    the client cancelled.
     marker_tags: tags (for example NAVIGATION_PATH) whose lines are shown between the calls,
     to see which screen made which call. Headers and bodies are never shown.
     """

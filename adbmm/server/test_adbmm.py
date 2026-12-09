@@ -1013,9 +1013,44 @@ def test_http_report_markers_masking_and_summary(tmp_path):
     assert lines[6].startswith("09:52:56.100 GET https://www.google-analytics.com/collect 204 5ms")
     assert "FAILED: java.net.SocketTimeoutException" in lines[7]
     assert lines[8].endswith("/v1/reviews no response 0.00 KiB")
-    assert lines[9] == ("Calls: 5 (ok 2, failed 2, no response 1) | total 2105 ms | "
+    assert lines[9] == ("Calls: 5 (ok 2, failed 2, canceled 0, no response 1) | total 2105 ms | "
                         "total 2.03 KiB | slow (>1500 ms) 1")
     assert "hunter2" not in report and "ignored.com" not in report
+
+
+def test_api29_okhttp_tag_and_canceled_calls(tmp_path):
+    """API 29+ logs as okhttp.OkHttpClient; a client-cancelled call counts as canceled, not failed."""
+    log = "".join([
+        tt("10:00:00.000", 20, "okhttp.OkHttpClient", "--> GET https://api.x.com/search?q=a"),
+        tt("10:00:00.100", 21, "okhttp.OkHttpClient", "--> GET https://api.x.com/search?q=ab"),
+        tt("10:00:00.150", 20, "okhttp.OkHttpClient", "<-- HTTP FAILED: java.io.IOException: Canceled"),
+        tt("10:00:00.400", 21, "okhttp.OkHttpClient", "<-- 200 https://api.x.com/search?q=ab (300ms, 5-byte body)"),
+    ])
+    entries = adbmm._read_log_entries(write_tmp(tmp_path, "flow.log", log))
+    calls = adbmm._pair_http_calls(entries)
+    assert [(c.url.split("=")[1], c.status) for c in calls] == [("a", "CANCELED"), ("ab", "200")]
+    report = adbmm._http_report(entries, calls, 1500, [])
+    assert "/search?q=a CANCELED" in report
+    assert "Calls: 2 (ok 1, failed 0, canceled 1, no response 0)" in report
+
+
+def test_logcat_filters_by_package_uid(monkeypatch, emulator):
+    calls = []
+
+    async def fake_adb_shell(serial, shell_args, timeout=0):
+        calls.append(shell_args)
+        if shell_args[:2] == ["pm", "list"]:
+            return 0, b"package:es.example.app uid:10123\n", b""
+        return 0, b"log line\n", b""
+
+    monkeypatch.setattr(adbmm, "_adb_shell", fake_adb_shell)
+    assert asyncio.run(adbmm.logcat(package=APP, priority="I")) == "log line\n"
+    assert calls[-1][-2:] == ["--uid=10123", "*:I"]
+
+
+def test_unknown_tool_arguments_are_refused():
+    with pytest.raises(ValueError, match=r"logcat: unknown argument\(s\) pkg\. Accepted: lines"):
+        asyncio.run(adbmm.mcp.call_tool("logcat", {"pkg": APP}))
 
 
 def test_read_logcat_json_export_feeds_same_pairing(tmp_path):
