@@ -12,6 +12,17 @@ This repository is a Claude Code plugin marketplace (`ddhq-mkpl`, see `.claude-p
 - `mods/masker/`: masks secrets before the model reads them, using env values and betterleaks-derived rules; refuses writes that carry a mask.
 - `mods/poketokenbar-utils/`: makes the PokeTokenBar floating pet follow Claude Code activity (working, waiting for input, done).
 
+## Branching (gitflow)
+
+- `main`: releases only. The user merges `develop` into `main` by hand, once per release. Never commit to `main`, merge into it, or open PRs against it.
+- `develop`: integration branch. Never commit to it directly.
+- Every change gets its own branch, created from an up-to-date `develop` before the first edit:
+  - `feature/<plugin>-<short-desc>`: new rules, skills, hooks or features.
+  - `bugfix/<plugin>-<short-desc>`: fixes.
+  - `chore/<short-desc>`: repo-wide work (docs, CLAUDE.md, marketplace).
+
+  One feature or bugfix per branch.
+
 ## Finishing a change
 
 When a change or update to a plugin is finished:
@@ -21,7 +32,11 @@ When a change or update to a plugin is finished:
    - minor: new rules, skills, hooks, or features
    - major: breaking changes
 
-   Bump only once per plugin per session: further changes to the same plugin in the same session reuse that bump (raise its level if a later change warrants it). Exception: if the bump has been pushed and the session continues, the next change gets a new bump.
-2. **Stage the change** with `git add` (only the files touched by the change, including the bumped `plugin.json`).
-3. **Ask for confirmation** before running `git commit`. Never commit without explicit approval.
-4. **Push** after an approved commit with `git push`. No separate confirmation is needed for push in this repo; force pushes stay forbidden.
+   Bump only once per plugin per branch: further changes to the same plugin on the same branch reuse that bump (raise its level if a later change warrants it).
+2. **Commit** on the branch freely, without asking. Adding commits and amending them on the branch is allowed at any time.
+3. **Ask for confirmation before every push**, including the first `git push -u origin <branch>`. After amending a pushed commit, push with `--force-with-lease`, and only to the `feature/`, `bugfix/` or `chore/` branch. Plain force pushes, and any force push to `develop` or `main`, stay forbidden.
+4. **Open the PR** after the first approved push: `gh pr create --base develop`. The user reviews and merges it on GitHub. Never merge it yourself.
+
+## Dev testing
+
+The GitHub marketplace serves `main` only. Test unreleased changes by adding this working copy as a local marketplace (`/plugin marketplace add <path-to-this-repo>`), not the GitHub repo. See `README.md`.

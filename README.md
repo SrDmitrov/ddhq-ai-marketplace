@@ -11,6 +11,8 @@ A small, opinionated plugin marketplace for [Claude Code](https://claude.com/cla
 /plugin install <plugin>@ddhq-mkpl
 ```
 
+This installs the latest release, from the `main` branch.
+
 ## What's in the box
 
 | Plugin | What it does |
@@ -23,9 +25,28 @@ A small, opinionated plugin marketplace for [Claude Code](https://claude.com/cla
 | `masker` | Masks secrets before the model reads them and refuses writes that carry a mask. Your `.env` stays your business. |
 | `poketokenbar-utils` | Makes the PokeTokenBar pet react to Claude Code: working, waiting, done. Purely essential. |
 
+## Development
+
+The repo follows gitflow:
+
+- `main` holds releases only. `develop` is merged into it by hand, once per release.
+- `develop` is the integration branch.
+- Every feature or bugfix gets its own branch off `develop` (`feature/...`, `bugfix/...`, `chore/...`) and a PR back into `develop`.
+
+### Testing unreleased changes
+
+**Add the marketplace from your local clone, not from the GitHub repo.** The GitHub marketplace only ever serves `main`, so it never has your unreleased changes.
+
+```
+/plugin marketplace add /path/to/ddhq-ai-marketplace
+/plugin install <plugin>@ddhq-mkpl
+```
+
+Plugins then load from your working tree, on whatever branch you have checked out. Both sources register as `ddhq-mkpl`. Remove the GitHub one from the project first (`/plugin marketplace remove ddhq-mkpl`), or test in a separate project.
+
 ## Contributing
 
-Found a bug? Open an issue. Got an idea? Open an issue anyway. PRs welcome, bribes accepted in coffee.
+Found a bug? Open an issue. Got an idea? Open an issue anyway. PRs welcome (against `develop`, please), bribes accepted in coffee.
 
 ## License
 
