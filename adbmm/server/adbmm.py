@@ -144,8 +144,6 @@ NETWORK_TOGGLES = {
 NETWORK_ON_VALUES = {"1", "2"}
 RUN_STEPS_MAX = 50
 
-# Session default target device, set by use_device().
-_session_device: str | None = None
 # Emulators this server started: serial -> (process, headless, avd name).
 _spawned: dict[str, tuple[subprocess.Popen, bool, str]] = {}
 # Consecutive build_install failures; reset on success.
@@ -389,30 +387,27 @@ def _parse_devices(raw_output: str) -> list[tuple[str, str]]:
 
 
 async def _resolve_device(device: str | None) -> str:
-    """Resolve target serial: explicit arg -> session default -> sole connected device.
+    """Resolve target serial: explicit arg, else the only running emulator.
 
-    Only emulator serials (^emulator-\\d+$) are ever accepted.
+    There is no session default: the main agent and every subagent share this server, and a
+    request does not say which agent sent it. Only emulator serials (^emulator-\\d+$) are
+    ever accepted.
     """
-    candidate = device or _session_device
-    if candidate:
-        if not EMULATOR_SERIAL_RE.match(candidate):
+    if device:
+        if not EMULATOR_SERIAL_RE.match(device):
             raise ValueError(
-                f"Refused: '{candidate}' is not an emulator serial (must match ^emulator-\\d+$)."
+                f"Refused: '{device}' is not an emulator serial (must match ^emulator-\\d+$)."
             )
-        return candidate
+        return device
 
     returncode, stdout_bytes, stderr_bytes = await _run_adb(["devices", "-l"])
     _check(returncode, stderr_bytes, "adb devices -l")
-    devices = _parse_devices(_decode(stdout_bytes))
-    if not devices:
-        raise ValueError("No devices found (state == 'device'); call start_emulator.")
-    if len(devices) > 1:
-        serials = ", ".join(serial for serial, _ in devices)
-        raise ValueError(f"Multiple devices connected, no target set: {serials}. Call use_device() first.")
-    serial = devices[0][0]
-    if not EMULATOR_SERIAL_RE.match(serial):
-        raise ValueError(f"Refused: sole connected device '{serial}' is not an emulator serial.")
-    return serial
+    emulators = [s for s, _ in _parse_devices(_decode(stdout_bytes)) if EMULATOR_SERIAL_RE.match(s)]
+    if not emulators:
+        raise ValueError("No emulator running (state == 'device'); call start_emulator.")
+    if len(emulators) > 1:
+        raise ValueError(f"Several emulators running: {', '.join(emulators)}. Pass device=<serial>.")
+    return emulators[0]
 
 
 async def _get_screen_size(serial: str) -> tuple[int, int]:
@@ -955,23 +950,6 @@ async def list_devices() -> str:
     return "\n".join(lines)
 
 
-@mcp.tool()
-@_returns_errors
-async def use_device(device_id: str) -> str:
-    """Set the session default target device. Emulator serials only (^emulator-\\d+$)."""
-    if not EMULATOR_SERIAL_RE.match(device_id):
-        raise ValueError(f"'{device_id}' is not an emulator serial (must match ^emulator-\\d+$).")
-    returncode, stdout_bytes, stderr_bytes = await _run_adb(["devices", "-l"])
-    _check(returncode, stderr_bytes, "adb devices -l")
-    known = {serial for serial, _ in _parse_devices(_decode(stdout_bytes))}
-    if device_id not in known:
-        raise ValueError(f"'{device_id}' not found among connected devices (state == 'device').")
-
-    global _session_device
-    _session_device = device_id
-    return f"Default device set to {device_id}."
-
-
 def _free_emulator_port(raw_devices_output: str) -> int:
     """First even port in 5554-5584 with no emulator-<port> in the raw `adb devices` output."""
     taken = {int(port) for port in re.findall(r"emulator-(\d+)", raw_devices_output)}
@@ -1369,7 +1347,8 @@ async def start_emulator(
     boot_timeout_s: int = 120,
     reuse: bool = True,
 ) -> str:
-    """Start an emulator and make it the session device; waits until it has booted.
+    """Start an emulator, or reuse a running one; waits until it has booted. Returns its serial:
+    pass it as `device` while more than one emulator is running.
 
     Normal mode reuses an emulator that is already running and spawns only if none is up;
     reuse=False spawns `avd` anyway (for a second emulator next to a running one).
@@ -1378,7 +1357,6 @@ async def start_emulator(
     `avd` must be a name from list_avds. If boot_timeout_s (max 300) passes first, call
     start_emulator again with the same avd to keep waiting.
     """
-    global _session_device
     boot_timeout_s = max(1, min(300, boot_timeout_s))
     returncode, stdout_bytes, stderr_bytes = await _run_adb(["devices", "-l"])
     _check(returncode, stderr_bytes, "adb devices -l")
@@ -1389,9 +1367,7 @@ async def start_emulator(
     if serial is None and not headless and reuse:
         up = [s for s, _ in _parse_devices(raw_devices) if EMULATOR_SERIAL_RE.match(s)]
         if up:
-            _session_device = _session_device if _session_device in up else up[0]
-            others = [s for s in up if s != _session_device]
-            return f"Reusing {_session_device}" + (f" (also up: {', '.join(others)})." if others else ".")
+            return f"Reusing {up[0]}" + (f" (also up: {', '.join(up[1:])})." if up[1:] else ".")
 
     if serial is None:
         avds = await _installed_avds()
@@ -1422,9 +1398,8 @@ async def start_emulator(
             f"{spawned_avd} ({mode}) still booting as {serial}; "
             f"call start_emulator(avd={spawned_avd!r}) again to keep waiting."
         )
-    _session_device = serial
     _notify(f"{mode.capitalize()} {spawned_avd} running as {serial}")
-    return f"Started {spawned_avd} ({mode}) as {serial}; default device set."
+    return f"Started {spawned_avd} ({mode}) as {serial}."
 
 
 @mcp.tool()
@@ -1494,7 +1469,6 @@ async def stop_emulator(device: str | None = None) -> str:
 
 async def _stop_spawned(serial: str) -> Path | None:
     """Stop an emulator this server spawned and end its flow; returns the flow log or None."""
-    global _session_device
     proc = _spawned[serial][0]
     try:
         await _run_adb(["-s", serial, "emu", "kill"])
@@ -1507,8 +1481,6 @@ async def _stop_spawned(serial: str) -> Path | None:
     else:
         proc.terminate()
     del _spawned[serial]
-    if _session_device == serial:
-        _session_device = None
     return await _end_trace(serial)
 
 
@@ -1568,7 +1540,6 @@ async def kill_emulator(device: str, force: bool = False) -> str:
     ALWAYS ask the user for confirmation before calling this tool, every time. force=True
     sends SIGKILL to the emulator process: use it only when a normal kill left it running.
     """
-    global _session_device
     if not EMULATOR_SERIAL_RE.match(device):
         raise ValueError(f"'{device}' is not an emulator serial (must match ^emulator-\\d+$).")
     if force:
@@ -1591,8 +1562,6 @@ async def kill_emulator(device: str, force: bool = False) -> str:
             f"{device} still up after 20 s" + ("." if force else "; retry with force=True.")
         )
     _drop_exited_emulators()
-    if _session_device == device:
-        _session_device = None
     _notify(f"Emulator {device} killed")
     flow_log = await _end_trace(device)
     return (

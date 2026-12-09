@@ -14,7 +14,7 @@ The main agent never calls adbmm tools itself. It delegates the emulator work to
 - Spawn it with the Agent tool, `model: "sonnet"`.
 - Write a brief the worker can act on alone: the goal, the app or package, the build variant, the steps or checks, and what to report back.
 - Tell the worker to load this skill (`adbmm:how-to-use-adbmm`) first.
-- When the device is known, pass its serial (for example `emulator-5554`) and tell the worker to pass `device` on every call. The default device is shared by all agents on the same server.
+- When the device is known, pass its serial (for example `emulator-5554`) and tell the worker to pass `device` on every call. There is no default device: a call without `device` works only while exactly one emulator is running.
 - Ask for a short report: result, failures with the exact error, and the paths of saved screenshots, logs or traces.
 - The main agent relays the result to the user. Questions that need the user (for example `kill_emulator`, `trace_save`) come back in the report; the main agent asks the user and sends the answer to the worker with SendMessage.
 

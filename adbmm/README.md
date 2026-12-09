@@ -63,7 +63,7 @@ The project root is `CLAUDE_PROJECT_DIR`, or the current directory if unset. Scr
 
 Tool names are `mcp__plugin_adbmm_adbmm__<tool>`. Agents must use these tools, not the `adb` CLI from Bash: the Bash sandbox cannot reach the adb server, and the CLI bypasses the emulator-only guard.
 
-- Devices: `list_devices`, `use_device`, `list_avds`, `start_emulator`, `stop_emulator`, `kill_emulator`, `device_info`
+- Devices: `list_devices`, `list_avds`, `start_emulator`, `stop_emulator`, `kill_emulator`, `device_info`
 - Build and app: `build_install`, `launch_app`, `launch_activity`, `stop_app`, `uninstall_app`, `list_app_activities`
 - Observe: `get_state`, `screenshot`, `screenshot_masked`, `ui_tree`, `current_activity`, `notifications`, `logcat`, `dumpsys`
 - Input: `tap`, `long_press`, `swipe`, `scroll`, `input_text`, `clear_text`, `press_key`, `unlock`, `wait`, `wait_for`
