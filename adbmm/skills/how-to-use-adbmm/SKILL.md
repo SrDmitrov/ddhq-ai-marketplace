@@ -32,22 +32,21 @@ Tool for each CLI habit: list_devices (not `adb devices`), get_state/ui_tree (no
 
 ## 3. Observe and act
 
-Roles: get_state is the primary observation (text). screenshot is orientative only (downscaled by `scale`). Actions (tap, long_press) are selector-first.
+Roles: get_state is the primary observation (text). ui_tree only when the full hierarchy is needed. screenshot is orientative only (downscaled by `scale`). Actions (tap, long_press) are selector-first.
 
 Dependencies:
 - A selector tap/long_press takes its own fresh UI dump: no get_state needed first.
 - Coordinates are device pixels: image coords x scale, or `center` from get_state/ui_tree.
-- screenshot refuses when credential fields are visible: use screenshot_masked.
-- screenshot needs save_as (caller names the file; saved under screenshots/, move it where needed) or view_only=True.
+- screenshot refuses when credential fields are visible: use screenshot_masked, only then. Keep screenshot_masked out of the permission allowlist: its approval prompt is the user's consent step.
+- screenshot save_as files land under screenshots/: move them where they are needed.
 - A tap result reports `pkg`: verify it is the target app, not a launcher or other app.
+- wait_for with timeout_s=0 checks once: use it as an assertion.
+- network states can lag a second behind a toggle: call network() again to confirm.
 
 Edge cases:
-- Compose labels sit on non-clickable child nodes; they are merged into the clickable parent's `label`.
-- Matching is normalized (Unicode, accents, whitespace, case): exact, then substring. One hit taps. Several hits, or only fuzzy hits, return candidates and tap nothing.
-- get_state ends with a `Text:` line: static text not already in an element label (titles, status, empty-state and error messages).
-- Element lines carry widget state flags: [checked], [selected], [disabled]. An unlabelled button shows its nearest labelled ancestor as `in "..."` (display only, not matchable).
-- get_state `Package:` is the dumped screen's package. An `Activity:` line flagged "window focus differs" means focus lags the screen or a dialog/overlay is on top: trust the elements.
-- get_state and ui_tree cut labels at 80 chars by default (mode="optimal"), so information may be missing; mode="full" shows them whole. In get_state, modes apply to both lists (elements and Text): optimal shows max 10 entries per list, full max 20. ui_tree has no entry cap. Overflow ends with "+N more". Hidden elements stay tappable by selector. Use full when a cut line or hidden entry matters (dialog questions, order summaries, long lists).
+- Selector matching (tap, long_press, wait_for, run_steps) is described in the tap tool. get_state's and ui_tree's descriptions give their output format.
+- An `Activity:` line flagged "window focus differs" means focus lags the screen or a dialog/overlay is on top: trust the elements.
+- get_state and ui_tree cut labels at 80 chars by default, so information may be missing: use mode="full" when a cut line or hidden entry matters (dialog questions, order summaries, long lists).
 - A `Screen: off` or `Screen: locked` line in get_state means call unlock(pin=...) before anything else. launch_app fails with "No activities found" on a device never unlocked since boot.
 - Loading placeholders (shimmer) appear as empty nodes: observe again before acting.
 - Limit: Compose input fields without resource-id or content-desc cannot be detected as sensitive.
@@ -63,15 +62,14 @@ Edge cases:
 ## 5. Build and deploy
 
 - Order: start_emulator (headless unless the user asks for a window), build_install, launch_app, current_activity. If the app is not in the foreground, read logcat.
-- build_install builds and installs a debug variant (for example debug, devDebug) on the emulator only.
 - After the first build failure you may fix the cause and retry once. After the second failure stop and report the log path to the user.
 - uninstall_app deletes the app and its data. Call it without asking only when build_install failed with INSTALL_FAILED_UPDATE_INCOMPATIBLE (signature mismatch), then retry build_install. Any other uninstall: ask the user first.
 
 ## 6. Trace
 
-- At the start of every QA flow call trace_flow(title, trace_dir) with a short flow title and the session scratchpad as trace_dir. It records the device logcat from that moment into logcat-<title>.log. One call per flow. Call trace_end when the flow is done. A flow also ends on the next trace_flow, stop_emulator, kill_emulator and server exit.
-- trace_flow tags=[...] records only those tags, package=... only that app. Use them to keep flow logs small (for example tags=["okhttp.OkHttpClient", <app navigation tags>]). logcat takes package=... too.
+- At the start of every QA flow call trace_flow(title, trace_dir) with a short flow title and the session scratchpad as trace_dir. One call per flow. Call trace_end when the flow is done.
+- Use trace_flow tags=[...] or package=... to keep flow logs small (for example tags=["okhttp.OkHttpClient", <app navigation tags>]).
 - OkHttp's HttpLoggingInterceptor logs at INFO with the tag okhttp.OkHttpClient (OkHttp before API 29). A logcat or trace priority of W or above hides it.
-- If the app logs HTTP with OkHttp's HttpLoggingInterceptor, http_calls(title) lists the flow's calls (status, ms, size, slow). CANCELED marks a call the client cancelled, counted apart from failed. marker_tags=[...] shows navigation lines between the calls. It also reads .logcat files exported from Android Studio. For live inspection, suggest Android Studio's Network Inspector to the user.
+- If the app logs HTTP with OkHttp's HttpLoggingInterceptor, use http_calls(title) to list the flow's calls, with marker_tags=[...] for the app's navigation tags. For live inspection, suggest Android Studio's Network Inspector to the user.
 - The raw logs can contain tokens and passwords. Never paste those values into replies or docs.
 - After the run, ask the user whether to keep the logs as evidence and where. If yes, call trace_save with that path.
