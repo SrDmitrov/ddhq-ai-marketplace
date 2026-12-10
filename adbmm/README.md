@@ -68,6 +68,7 @@ Tool names are `mcp__plugin_adbmm_adbmm__<tool>`. Agents must use these tools, n
 - Observe: `get_state`, `screenshot`, `screenshot_masked`, `ui_tree`, `current_activity`, `notifications`, `logcat`, `dumpsys`
 - Input: `tap`, `long_press`, `swipe`, `scroll`, `input_text`, `clear_text`, `press_key`, `unlock`, `wait`, `wait_for`
 - Network: `network` (airplane mode, wifi, mobile data)
+- Screen reader: `talkback` (on/off, focus, next/previous, activate, scroll, spoken-text state through real TalkBack gestures sent with the emulator console)
 - Scripted test: `run_steps` (a list of actions in one call, stops at the first failure)
 - Trace: `trace_flow`, `trace_end`, `trace_status`, `trace_save`, `http_calls`
 

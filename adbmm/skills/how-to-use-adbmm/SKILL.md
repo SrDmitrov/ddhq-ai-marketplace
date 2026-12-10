@@ -1,6 +1,6 @@
 ---
 name: how-to-use-adbmm
-description: How to use adbmm. MUST be loaded before the first adbmm tool call (mcp__plugin_adbmm_adbmm__*) and before any Android emulator work (start, build and install, launch, drive the UI, logcat, manual checks, QA), even when a project rule says to build with another tool such as Android Studio. Covers delegation to a worker subagent, tool precedence, observing and acting on the UI, emulator lifecycle, build and deploy, and tracing.
+description: How to use adbmm. MUST be loaded before the first adbmm tool call (mcp__plugin_adbmm_adbmm__*) and before any Android emulator work (start, build and install, launch, drive the UI, logcat, manual checks, QA), even when a project rule says to build with another tool such as Android Studio. Covers delegation to a worker subagent, tool precedence, observing and acting on the UI, emulator lifecycle, build and deploy, tracing, and TalkBack (screen reader) testing.
 ---
 
 # How to use adbmm
@@ -18,7 +18,7 @@ The main agent never calls adbmm tools itself. It delegates the emulator work to
 - Ask for a short report: result, failures with the exact error, and the paths of saved screenshots, logs or traces.
 - The main agent relays the result to the user. Questions that need the user (for example `kill_emulator`, `trace_save`) come back in the report; the main agent asks the user and sends the answer to the worker with SendMessage.
 
-**If you are the worker:** run the adbmm tools yourself. Do not delegate again. Sections 2 to 6 are for you.
+**If you are the worker:** run the adbmm tools yourself. Do not delegate again. Sections 2 to 7 are for you.
 
 ## 2. Tool precedence
 
@@ -73,3 +73,16 @@ Edge cases:
 - If the app logs HTTP with OkHttp's HttpLoggingInterceptor, use http_calls(title) to list the flow's calls, with marker_tags=[...] for the app's navigation tags. For live inspection, suggest Android Studio's Network Inspector to the user.
 - The raw logs can contain tokens and passwords. Never paste those values into replies or docs.
 - After the run, ask the user whether to keep the logs as evidence and where. If yes, call trace_save with that path.
+
+## 7. TalkBack (screen reader)
+
+Use the `talkback` tool to test the app as a TalkBack user. Its gestures go through the emulator console, so TalkBack sees them as a real finger.
+
+- `talkback(action="on")` first. It needs an AVD whose image ships TalkBack (Google APIs or Google Play). It skips TalkBack's first-run dialog and keeps other accessibility services enabled.
+- Navigate: `focus` (selector or x, y, like tap) touches an element so TalkBack focuses and reads it; `next` / `previous` swipe right / left; `activate` double-taps and acts on the focused element; `scroll_forward` / `scroll_back` scroll one page.
+- After each gesture, `state` returns the last spoken text and the focused node (bounds, id, class). Use it as the check: screenshots do not show TalkBack's focus box.
+- `state` needs TalkBack's log level at Verbose, once per AVD. If it says so: `talkback(action="off")`, then with normal taps open TalkBack settings > Advanced settings > Developer settings > Log output level > Verbose, confirm, and turn TalkBack on again.
+- Wait about 4 s after a screen change before `focus`. Before that, `activate` can hit TalkBack's initial focus instead.
+- Any UI dump (get_state, ui_tree, a selector tap, `focus` by selector) restarts TalkBack and resets its focus to the first element. While testing a focus sequence, check with `state` and current_activity, not get_state. `focus` by selector waits for TalkBack to come back before touching.
+- tap, long_press, swipe and scroll bypass TalkBack (direct click, no focus); their result says so while TalkBack is on. press_key and input_text also bypass it. Two-finger gestures are not supported.
+- `talkback(action="off")` when done. stop_emulator and the server exit turn it off too, so the AVD never boots with TalkBack on.
