@@ -840,7 +840,9 @@ class FakeShell:
 
 @pytest.fixture
 def emulator(monkeypatch):
-    monkeypatch.setattr(adbmm, "_session_device", "emulator-5554")
+    async def only_emulator(device):
+        return "emulator-5554"
+    monkeypatch.setattr(adbmm, "_resolve_device", only_emulator)
 
 
 def test_network_query_only_reads_states(monkeypatch, emulator):
@@ -1246,3 +1248,43 @@ def test_dump_ui_tree_fails_after_second_miss(monkeypatch):
     monkeypatch.setattr(adbmm.asyncio, "sleep", no_sleep)
     with pytest.raises(ValueError, match="did not return XML"):
         asyncio.run(adbmm._dump_ui_tree("emulator-5554"))
+
+
+def _fake_devices(monkeypatch, *serials):
+    listing = "List of devices attached\n" + "".join(f"{s}\tdevice product:x\n" for s in serials)
+    async def run_adb(args, timeout=adbmm.DEFAULT_TIMEOUT):
+        return 0, listing.encode(), b""
+    monkeypatch.setattr(adbmm, "_run_adb", run_adb)
+
+
+def test_resolve_device_uses_the_only_emulator(monkeypatch):
+    _fake_devices(monkeypatch, "emulator-5554", "R5CT1234ABC")
+    assert asyncio.run(adbmm._resolve_device(None)) == "emulator-5554"
+
+
+def test_resolve_device_refuses_a_guess_with_two_emulators(monkeypatch):
+    _fake_devices(monkeypatch, "emulator-5554", "emulator-5556")
+    with pytest.raises(ValueError, match="emulator-5554, emulator-5556. Pass device=<serial>"):
+        asyncio.run(adbmm._resolve_device(None))
+
+
+def test_resolve_device_explicit_serial_wins(monkeypatch):
+    _fake_devices(monkeypatch, "emulator-5554", "emulator-5556")
+    assert asyncio.run(adbmm._resolve_device("emulator-5556")) == "emulator-5556"
+
+
+def test_resolve_device_never_targets_a_physical_device(monkeypatch):
+    _fake_devices(monkeypatch, "R5CT1234ABC")
+    with pytest.raises(ValueError, match="No emulator running"):
+        asyncio.run(adbmm._resolve_device(None))
+
+
+def test_start_emulator_reuse_sets_no_target(monkeypatch):
+    _fake_devices(monkeypatch, "emulator-5554", "emulator-5556")
+    assert asyncio.run(adbmm.start_emulator()) == "Reusing emulator-5554 (also up: emulator-5556)."
+    with pytest.raises(ValueError, match="Several emulators running"):
+        asyncio.run(adbmm._resolve_device(None))
+
+
+def test_use_device_is_gone():
+    assert not hasattr(adbmm, "use_device") and not hasattr(adbmm, "_session_device")
