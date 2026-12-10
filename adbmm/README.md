@@ -86,6 +86,8 @@ A tool call with an argument the tool does not define fails with `<tool>: unknow
 
 `build_install(variant="debug", module="app")` runs `:<module>:install<Variant>`. Only debug variants are accepted, so release and signing tasks stay unreachable.
 
+The server fixes its project root at startup, and entering a git worktree (for example with `EnterWorktree`) does not restart it. To build a worktree, pass `project_dir` (absolute, or relative to the project root). It must be the project root or a path that `git worktree list` shows for it, so no other `gradlew` can run. A fresh worktree has no `local.properties` (gitignored): if `ANDROID_HOME` and `ANDROID_SDK_ROOT` are unset too, `build_install` passes the OS default SDK location as `ANDROID_HOME`, or fails with a hint when that does not exist. Screenshots and `http_calls` files stay under the project root.
+
 ## Skill
 
 `how-to-use-adbmm` is the how-to guide for adbmm: delegation, tool order, observing and acting on the UI, emulator lifecycle, build and deploy, and tracing. The agent must load it before the first adbmm tool call; the server instructions say so.
