@@ -19,6 +19,7 @@ import atexit
 import functools
 import inspect
 import io
+import itertools
 import json
 import os
 import re
@@ -116,6 +117,37 @@ REDACTED_PLACEHOLDER = "<redacted>"
 DUMPSYS_ALLOWLIST = {"window", "activity", "package", "display", "battery", "input_method"}
 LOGCAT_PRIORITIES = {"V", "D", "I", "W", "E", "F", "S"}
 SCROLL_DIRECTIONS = {"up", "down", "left", "right"}
+
+# TalkBack. `input` injections bypass its touch exploration (taps click directly), so its
+# gestures go through the emulator console (`adb emu event send`), which feeds the virtual
+# touchscreen. Console codes are numeric: the EV_SYN alias is missing.
+TALKBACK_PACKAGE = "com.google.android.marvin.talkback"
+TALKBACK_SERVICE = f"{TALKBACK_PACKAGE}/{TALKBACK_PACKAGE}.TalkBackService"
+TalkBackAction = Literal[
+    "on", "off", "focus", "next", "previous", "activate", "scroll_forward", "scroll_back", "state",
+]
+TALKBACK_BIND_POLLS = 20
+TALKBACK_BIND_POLL_INTERVAL_S = 0.5
+TALKBACK_LOG_LINES = 50
+# A UI dump (uiautomator) restarts TalkBack, which resets its focus; touches sent before it is
+# back are lost.
+TALKBACK_RESTART_S = 3.0
+TOUCH_ABS_MAX = 32767  # virtio multi-touch range on the emulator, both axes
+EV_SYN = "0:0:0"
+EV_ABS = 3
+ABS_MT_SLOT, ABS_MT_TOUCH_MAJOR, ABS_MT_POSITION_X, ABS_MT_POSITION_Y = 47, 48, 53, 54
+ABS_MT_TRACKING_ID, ABS_MT_PRESSURE = 57, 58
+# The slot keeps its last pressure, 0 after a cold boot; a touch at pressure 0 is ignored.
+TOUCH_PRESSURE = 100
+TALKBACK_SPOKEN_RE = re.compile(r"TYPE_VIEW_ACCESSIBILITY_FOCUSED.*?ttsOutput=\s*\{?(.*?)\}?\s*$")
+TALKBACK_FOCUS_LINE_RE = re.compile(r"AccessibilityFocused\{")
+TALKBACK_BOUNDS_RE = re.compile(r"boundsInScreen:\s*Rect\(([^)]*)\)")
+TALKBACK_VIEW_ID_RE = re.compile(r"viewIdResName:\s*([^;]+);")
+TALKBACK_CLASS_RE = re.compile(r"className:\s*([^;]+);")
+TALKBACK_BYPASS_NOTE = (
+    "Note: TalkBack is on, but this input bypasses it (direct click, no focus). "
+    "Use talkback(...) to test the screen-reader flow."
+)
 PRESS_KEY_ALLOWLIST = {
     "BACK": "KEYCODE_BACK",
     "HOME": "KEYCODE_HOME",
@@ -148,6 +180,8 @@ RUN_STEPS_MAX = 50
 
 # Emulators this server started: serial -> (process, headless, avd name).
 _spawned: dict[str, tuple[subprocess.Popen, bool, str]] = {}
+# Emulators with TalkBack on, seen or set by this server; turned off on stop and server exit.
+_talkback_on: set[str] = set()
 # Consecutive build_install failures; reset on success.
 _build_failures = 0
 # Idle stop of headless emulators: minutes without a tool call (0 disables).
@@ -1286,6 +1320,11 @@ async def _end_trace(serial: str, grace_s: float = 2.0) -> Path | None:
 
 
 def _kill_headless() -> None:
+    for serial in list(_talkback_on):
+        try:
+            _talkback_off_sync(serial)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
     for trace in _traces.values():
         if trace.proc.poll() is None:
             trace.proc.terminate()
@@ -1471,6 +1510,12 @@ async def stop_emulator(device: str | None = None) -> str:
 async def _stop_spawned(serial: str) -> Path | None:
     """Stop an emulator this server spawned and end its flow; returns the flow log or None."""
     proc = _spawned[serial][0]
+    if serial in _talkback_on:
+        # The setting lives in the AVD's userdata: without this, the next boot starts with TalkBack on.
+        try:
+            await _talkback_off_device(serial)
+        except ValueError:
+            pass
     try:
         await _run_adb(["-s", serial, "emu", "kill"])
     except ValueError:
@@ -2018,7 +2063,7 @@ async def tap(
     cx, cy, label, pkg = await _resolve_target(serial, resource_id, text, content_desc, x, y, package)
     returncode, _, stderr_bytes = await _adb_shell(serial, ["input", "tap", str(cx), str(cy)])
     _check(returncode, stderr_bytes, "tap")
-    return f"Tapped {label!r}{f' pkg={pkg}' if pkg else ''} at ({cx}, {cy})."
+    return _bypass_note(serial, f"Tapped {label!r}{f' pkg={pkg}' if pkg else ''} at ({cx}, {cy}).")
 
 
 @mcp.tool()
@@ -2040,7 +2085,9 @@ async def long_press(
         serial, ["input", "swipe", str(cx), str(cy), str(cx), str(cy), str(duration_ms)]
     )
     _check(returncode, stderr_bytes, "long_press")
-    return f"Long-pressed {label!r}{f' pkg={pkg}' if pkg else ''} at ({cx}, {cy}) for {duration_ms}ms."
+    return _bypass_note(
+        serial, f"Long-pressed {label!r}{f' pkg={pkg}' if pkg else ''} at ({cx}, {cy}) for {duration_ms}ms."
+    )
 
 
 @mcp.tool()
@@ -2052,7 +2099,7 @@ async def swipe(x1: int, y1: int, x2: int, y2: int, duration_ms: int = 300, devi
         serial, ["input", "swipe", str(x1), str(y1), str(x2), str(y2), str(duration_ms)]
     )
     _check(returncode, stderr_bytes, "swipe")
-    return f"Swiped ({x1}, {y1}) -> ({x2}, {y2}) over {duration_ms}ms."
+    return _bypass_note(serial, f"Swiped ({x1}, {y1}) -> ({x2}, {y2}) over {duration_ms}ms.")
 
 
 @mcp.tool()
@@ -2084,7 +2131,7 @@ async def scroll(direction: str, amount: float = 0.6, device: str | None = None)
         serial, ["input", "swipe", str(x1), str(y1), str(x2), str(y2), "300"]
     )
     _check(returncode, stderr_bytes, "scroll")
-    return f"Scrolled {direction} by {amount:.1f}."
+    return _bypass_note(serial, f"Scrolled {direction} by {amount:.1f}.")
 
 
 @mcp.tool()
@@ -2120,6 +2167,217 @@ async def press_key(key: str, device: str | None = None) -> str:
     returncode, _, stderr_bytes = await _adb_shell(serial, ["input", "keyevent", keycode])
     _check(returncode, stderr_bytes, "press_key")
     return f"Pressed {key.upper()}."
+
+
+# --------------------------------------------------------------------------
+# TalkBack — settings toggle, gestures through the emulator console, state from logcat.
+# --------------------------------------------------------------------------
+
+def _without_talkback(services: str) -> str:
+    """The enabled_accessibility_services value with TalkBack removed (others kept)."""
+    kept = [s for s in services.strip().split(":") if s and s != "null" and s != TALKBACK_SERVICE]
+    return ":".join(kept)
+
+
+def _with_talkback(services: str) -> str:
+    other = _without_talkback(services)
+    return f"{other}:{TALKBACK_SERVICE}" if other else TALKBACK_SERVICE
+
+
+def _talkback_off_commands(services: str) -> list[str]:
+    """Shell command lines that turn TalkBack off and keep the other accessibility services."""
+    rest = _without_talkback(services)
+    if rest:
+        return [f"settings put secure enabled_accessibility_services {shlex.quote(rest)}"]
+    return [
+        "settings put secure enabled_accessibility_services ''",
+        "settings put secure accessibility_enabled 0",
+    ]
+
+
+def _bypass_note(serial: str, result: str) -> str:
+    return f"{result}\n{TALKBACK_BYPASS_NOTE}" if serial in _talkback_on else result
+
+
+_touch_ids = itertools.count(1)
+
+
+def _touch_events(points: list[tuple[int, int]], width: int, height: int) -> list[str]:
+    """One finger down at points[0], moved through the rest, then lifted, all in one batch.
+
+    The console delivers a batch at once; TalkBack still recognises taps and swipes.
+    """
+    events = [f"{EV_ABS}:{ABS_MT_SLOT}:0", f"{EV_ABS}:{ABS_MT_TRACKING_ID}:{next(_touch_ids)}"]
+    for i, (x, y) in enumerate(points):
+        events.append(f"{EV_ABS}:{ABS_MT_POSITION_X}:{x * TOUCH_ABS_MAX // width}")
+        events.append(f"{EV_ABS}:{ABS_MT_POSITION_Y}:{y * TOUCH_ABS_MAX // height}")
+        if i == 0:
+            events.append(f"{EV_ABS}:{ABS_MT_TOUCH_MAJOR}:50")
+            events.append(f"{EV_ABS}:{ABS_MT_PRESSURE}:{TOUCH_PRESSURE}")
+        events.append(EV_SYN)
+    events += [f"{EV_ABS}:{ABS_MT_PRESSURE}:0", f"{EV_ABS}:{ABS_MT_TRACKING_ID}:-1", EV_SYN]
+    return events
+
+
+def _swipe_points(width: int, height: int, xs: list[float]) -> list[tuple[int, int]]:
+    """Horizontal one-finger path through the given fractions of the width, at mid height."""
+    return [(int(width * fx), height // 2) for fx in xs]
+
+
+async def _emu_touch(serial: str, size: tuple[int, int], *strokes: list[tuple[int, int]]) -> None:
+    """Send one or more strokes (each a finger down, moves, up) in a single console call."""
+    width, height = size
+    events = [e for points in strokes for e in _touch_events(points, width, height)]
+    returncode, stdout_bytes, stderr_bytes = await _run_adb(["-s", serial, "emu", "event", "send", *events])
+    _check(returncode, stderr_bytes, "emu event send")
+    if "KO" in _decode(stdout_bytes):
+        raise ValueError(f"emulator console refused the touch: {_decode(stdout_bytes).strip()}")
+
+
+async def _accessibility_services(serial: str) -> str:
+    returncode, stdout_bytes, stderr_bytes = await _adb_shell(
+        serial, ["settings", "get", "secure", "enabled_accessibility_services"]
+    )
+    _check(returncode, stderr_bytes, "settings get")
+    return _decode(stdout_bytes).strip()
+
+
+async def _talkback_on_device(serial: str) -> None:
+    returncode, stdout_bytes, stderr_bytes = await _adb_shell(serial, ["pm", "list", "packages", TALKBACK_PACKAGE])
+    _check(returncode, stderr_bytes, "pm list packages")
+    if f"package:{TALKBACK_PACKAGE}" not in _decode(stdout_bytes).split():
+        raise ValueError(
+            "TalkBack (Android Accessibility Suite) is not installed on this emulator. "
+            "Use an AVD with a Google APIs or Google Play image that ships it."
+        )
+    # The permission dialog is TalkBack's only first-run screen; granting first skips it.
+    await _adb_shell(serial, ["pm", "grant", TALKBACK_PACKAGE, "android.permission.POST_NOTIFICATIONS"])
+    services = _with_talkback(await _accessibility_services(serial))
+    for line in (
+        f"settings put secure enabled_accessibility_services {shlex.quote(services)}",
+        "settings put secure accessibility_enabled 1",
+    ):
+        returncode, _, stderr_bytes = await _adb_shell(serial, [line])
+        _check(returncode, stderr_bytes, "settings put")
+    _talkback_on.add(serial)
+    await _wait_talkback_bound(serial)
+
+
+async def _wait_talkback_bound(serial: str) -> None:
+    for _ in range(TALKBACK_BIND_POLLS):
+        returncode, stdout_bytes, _ = await _adb_shell(serial, ["dumpsys", "accessibility"])
+        bound = _decode(stdout_bytes).partition("Bound services:")[2].partition("}")[0]
+        if "TalkBack" in bound:
+            return
+        await asyncio.sleep(TALKBACK_BIND_POLL_INTERVAL_S)
+    raise ValueError("TalkBack is enabled in settings but its service is not running.")
+
+
+async def _talkback_off_device(serial: str) -> None:
+    services = await _accessibility_services(serial)
+    for line in _talkback_off_commands(services):
+        returncode, _, stderr_bytes = await _adb_shell(serial, [line])
+        _check(returncode, stderr_bytes, "settings put")
+    _talkback_on.discard(serial)
+
+
+def _talkback_off_sync(serial: str) -> None:
+    """Server-exit variant of _talkback_off_device (atexit cannot await)."""
+    adb = _resolve_adb()
+    get = subprocess.run(
+        [adb, "-s", serial, "shell", "settings get secure enabled_accessibility_services"],
+        capture_output=True, text=True, timeout=10,
+    )
+    for line in _talkback_off_commands(get.stdout):
+        subprocess.run([adb, "-s", serial, "shell", line], capture_output=True, timeout=10)
+
+
+def _talkback_state(log_text: str) -> str:
+    """Last spoken text and focused node from TalkBack's verbose log."""
+    spoken = focus = None
+    for line in log_text.splitlines():
+        if match := TALKBACK_SPOKEN_RE.search(line):
+            spoken = match.group(1).strip()
+        if TALKBACK_FOCUS_LINE_RE.search(line):
+            focus = line
+    if spoken is None and focus is None:
+        return (
+            "No TalkBack speech in logcat. TalkBack logs speech only at log level VERBOSE: "
+            "turn TalkBack off, open TalkBack settings > Advanced settings > Developer settings > "
+            "Log output level > Verbose (once per AVD), then turn it on again."
+        )
+    parts = [f"Spoken: {_mask_secrets(spoken)[0] if spoken else '(none)'}"]
+    if focus:
+        fields = [
+            f"{name}={m.group(1).strip()}"
+            for name, rx in (("bounds", TALKBACK_BOUNDS_RE), ("id", TALKBACK_VIEW_ID_RE),
+                             ("class", TALKBACK_CLASS_RE))
+            if (m := rx.search(focus)) and m.group(1).strip() != "null"
+        ]
+        parts.append(f"Focused: {' '.join(fields) or '(no node details)'}")
+    return "\n".join(parts)
+
+
+@mcp.tool()
+@_returns_errors
+async def talkback(
+    action: TalkBackAction,
+    resource_id: str | None = None,
+    text: str | None = None,
+    content_desc: str | None = None,
+    x: int | None = None,
+    y: int | None = None,
+    package: str | None = None,
+    device: str | None = None,
+) -> str:
+    """Drive the app with TalkBack (screen reader) on, through real TalkBack gestures.
+
+    on/off: toggle TalkBack (other accessibility services are kept). focus: touch an element
+    (tap's selector/x,y rules) so TalkBack focuses and reads it. next/previous: swipe right/left.
+    activate: double tap (acts on the focused element). scroll_forward/scroll_back: one-finger
+    scroll gestures. state: last spoken text and focused node (needs TalkBack log level Verbose).
+    tap/swipe/scroll bypass TalkBack. Wait ~4 s after a screen change before focus.
+    """
+    serial = await _resolve_device(device)
+    if action == "on":
+        await _talkback_on_device(serial)
+        return "TalkBack on."
+    if action == "off":
+        await _talkback_off_device(serial)
+        return "TalkBack off."
+    if action == "state":
+        # `logcat -s talkback` matches nothing although the lines carry that tag: grep instead.
+        returncode, stdout_bytes, stderr_bytes = await _adb_shell(
+            serial,
+            [f"logcat -d | grep -F -e 'ttsOutput=' -e 'AccessibilityFocused{{' | tail -n {TALKBACK_LOG_LINES}"],
+        )
+        _check(returncode, stderr_bytes, "logcat")
+        return _talkback_state(_decode(stdout_bytes))
+    if serial not in _talkback_on:
+        if TALKBACK_SERVICE not in await _accessibility_services(serial):
+            raise ValueError("TalkBack is off; call talkback(action='on') first.")
+        _talkback_on.add(serial)
+    size = width, height = await _get_screen_size(serial)
+    if action == "focus":
+        cx, cy, label, pkg = await _resolve_target(serial, resource_id, text, content_desc, x, y, package)
+        if resource_id or text or content_desc:
+            await asyncio.sleep(TALKBACK_RESTART_S)
+            await _wait_talkback_bound(serial)
+        await _emu_touch(serial, size, [(cx, cy)])
+        return f"Touched {label!r}{f' pkg={pkg}' if pkg else ''} at ({cx}, {cy}) for TalkBack focus."
+    if action == "activate":
+        # Any position: TalkBack activates the focused element.
+        spot = (width // 6, height // 6)
+        await _emu_touch(serial, size, [spot], [spot])
+        return "Double-tapped: TalkBack activated the focused element."
+    gestures = {
+        "next": [0.15, 0.3, 0.45, 0.6, 0.75],
+        "previous": [0.75, 0.6, 0.45, 0.3, 0.15],
+        "scroll_forward": [0.2, 0.35, 0.5, 0.65, 0.8, 0.65, 0.5, 0.35, 0.2],
+        "scroll_back": [0.8, 0.65, 0.5, 0.35, 0.2, 0.35, 0.5, 0.65, 0.8],
+    }
+    await _emu_touch(serial, size, _swipe_points(width, height, gestures[action]))
+    return f"TalkBack gesture {action} sent."
 
 
 @mcp.tool()
