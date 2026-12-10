@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from difflib import SequenceMatcher
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
 from mcp.server.fastmcp import FastMCP, Image
@@ -1630,7 +1631,9 @@ async def device_info(device: str | None = None) -> str:
 
 @mcp.tool()
 @_returns_errors
-async def get_state(device: str | None = None, mode: str = "optimal") -> str:
+async def get_state(
+    device: str | None = None, mode: Literal["optimal", "full"] = "optimal"
+) -> str:
     """Primary observe tool: foreground package/activity + interactive elements, one round trip.
 
     One line per element: "label" id=… [checked] [selected] [disabled] desc="…" center=(x,y).
