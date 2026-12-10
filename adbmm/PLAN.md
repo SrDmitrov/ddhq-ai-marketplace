@@ -5,7 +5,7 @@
 Reduce the session-start token overhead of the adbmm MCP server by:
 1. **Moving the usage guide into the `how-to-use-adbmm` skill.** Done in 0.10.0.
 2. **Trimming the server `INSTRUCTIONS`** to the core rules, avoiding unneeded context in sessions that do not interact with Android emulators. Done in 0.10.0.
-3. **Trimming tool docstrings** across the 15 most verbose tools to be concise, surgical, and non-redundant. Open.
+3. **Trimming tool docstrings** across the 15 most verbose tools to be concise, surgical, and non-redundant. Done in the tool-description audit (see Status).
 
 ## Status (0.10.0)
 
@@ -13,7 +13,8 @@ Reduce the session-start token overhead of the adbmm MCP server by:
 - The server instructions live in `server/INSTRUCTIONS.md` (about 660 chars), loaded by `adbmm.py` at start. They keep only: emulator-only, delegate emulator work to a Sonnet worker, every agent loads the skill, never run `adb`/`emulator`/`./gradlew` from Bash.
 - Claude Code cut the old instructions (5,421 chars) at about 4,200 chars, so the Trace section and the end of the `uninstall_app` rule never reached the agent. `test_instructions_fit_the_system_prompt_cap` keeps the file under 4,000 chars.
 - Safety rules (ask before `kill_emulator`, never paste tokens from logs, `uninstall_app` limits) moved into the skill. That is safe because `hooks/skill_gate.py` denies every adbmm tool call until the calling agent (main session or subagent) has loaded the skill.
-- Next: step 3, the tool docstrings. Remove what now repeats the skill.
+- Step 3, tool docstrings (done in the tool-description audit). Rule: a docstring says what the tool is and how to call it (arguments, units, limits, refusals, output format). Workflow guidance (when, order, retries, preferring another tool, what to do with the result) lives only in the skill. Workflow facts found only in a docstring moved to the skill; call-contract facts the skill repeated now live only in the docstring, and the skill points to them.
+- Measured with `mcp.list_tools()`: 38 tool descriptions went from 9,093 to 7,896 chars. The skill went from 7,678 to 6,734 chars. `list_devices`, `start_emulator`, `stop_emulator`, `kill_emulator` and the emulator-lifecycle section of the skill were left to the `use_device` removal.
 
 ---
 
@@ -83,7 +84,9 @@ the adb server.\
 """
 ```
 
-### 3. Trimmed Tool Docstrings (`adbmm/server/adbmm.py`, open)
+### 3. Trimmed Tool Docstrings (`adbmm/server/adbmm.py`, done)
+
+Original proposal, superseded by the shipped docstrings:
 
 - **`get_state`**:
   ```python
@@ -191,8 +194,8 @@ the adb server.\
 | Component | Before (est. tokens) | After (est. tokens) | Savings |
 |---|---|---|---|
 | INSTRUCTIONS (5,421 to 660 chars, done) | ~1,800 | ~170 | ~1,630 |
-| Tool docstrings (15 trimmed tools, open) | ~1,200 | ~400 | ~800 |
-| **Total Always-Loaded** | **~3,000** | **~570** | **~2,430 (~81%)** |
+| Tool descriptions (all 38 tools, 9,093 to 7,896 chars, done) | ~2,270 | ~1,970 | ~300 |
+| **Total Always-Loaded** | **~4,070** | **~2,140** | **~1,930 (~47%)** |
 | Skill body (on demand, worker only) | ~550 | ~1,900 (when loaded) | — |
 
 ---

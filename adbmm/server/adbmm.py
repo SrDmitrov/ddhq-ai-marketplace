@@ -1439,8 +1439,7 @@ async def build_install(
     variant is a debug variant such as debug or devDebug; module is the Gradle module
     (default app, nested like feature:shop). Only :<module>:install<Variant> runs, from the
     project root's gradlew. timeout_s is clamped to 60-1800. Output goes to a log file in
-    the temp dir. After a failure you may fix the cause and retry once; a second
-    consecutive failure means stop.
+    the temp dir.
     """
     global _build_failures
     if not BUILD_VARIANT_RE.fullmatch(variant):
@@ -1635,19 +1634,18 @@ async def device_info(device: str | None = None) -> str:
 async def get_state(
     device: str | None = None, mode: ScreenTextMode = "optimal"
 ) -> str:
-    """Primary observe tool: foreground package/activity + interactive elements, one round trip.
+    """Foreground package/activity, interactive elements and static text, in one call.
 
     One line per element: "label" id=… [checked] [selected] [disabled] desc="…" center=(x,y).
-    Compose labels are merged from child nodes into `label`; an unlabelled button shows its
-    nearest labelled ancestor as `in "…"`. `center` is in device pixels (usable for tap x, y).
-    Unlabelled layout containers are listed last. A final `Text:` line lists static text not
+    `label` merges Compose child labels; an unlabelled button shows its nearest labelled
+    ancestor as `in "…"` (display only, not matchable). `center` is in device pixels.
+    Unlabelled layout containers come last. A final `Text:` line lists static text not
     already in a label. Modes apply to both lists:
     mode="optimal" (default): max 10 entries per list, lines cut at 80 chars with "…", so
-    information may be missing. mode="full": max 20 entries per list, lines shown whole. Overflow ends with "+N more"; hidden
-    elements stay tappable by selector. Empty entries are usually loading placeholders.
+    information may be missing. mode="full": max 20 entries per list, lines shown whole.
+    Overflow ends with "+N more"; hidden elements stay tappable by selector.
     `Package:` is the package of the dumped screen; `Activity:` comes from window focus and
-    is flagged when its package differs (focus lag, dialog or overlay).
-    Use this, never `adb shell` in Bash: the Bash sandbox cannot reach the adb server.
+    is flagged when its package differs.
     """
     limits = SCREEN_TEXT_MODES.get(mode)
     if limits is None:
@@ -1780,16 +1778,13 @@ async def screenshot(
     view_only: bool = False,
     scale: int = 2,
 ) -> list:
-    """Screenshot, downscaled by integer `scale` (1-4, default 2: 1080x2400 -> 540x1200).
+    """Screenshot, downscaled by integer `scale` (1-4, default 2).
 
-    Pass save_as (file name, chosen by the caller) to save it to screenshots/<save_as>.<format>
-    at the project root; refuses silent overwrite. Move the saved file where it is needed
-    (e.g. a backoffice evidence folder). format: png (default) or jpg. view_only=True returns
-    an orientative inline view and saves nothing. Neither save_as nor view_only: error.
-    Prefer get_state for text. Returns the image plus a note with the scale and device size;
-    device coords = image coords x scale. Refuses if a credential field is visible; use
-    screenshot_masked then. Errors raise (rather than returning a string) because the return
-    type is fixed.
+    save_as (file name) saves to screenshots/<save_as>.<format> at the project root; refuses
+    to overwrite. view_only=True returns an inline view and saves nothing. One of the two is
+    required. format: png (default) or jpg. Returns the image plus a note with the scale and
+    device size; device coords = image coords x scale. Refuses if a credential field is
+    visible. Errors raise instead of returning a string.
     """
     return await _screenshot_impl(device, save_as, format, view_only, scale, mask_sensitive=False)
 
@@ -1803,12 +1798,10 @@ async def screenshot_masked(
     view_only: bool = False,
     scale: int = 2,
 ) -> list:
-    """Capture the screen with every credential field blacked out. Requires user approval.
+    """Screenshot with every credential field blacked out. Requires user approval.
 
-    Use only after screenshot refused. save_as, format, view_only and scale work as in
-    screenshot. Sensitive regions are filled with opaque rectangles at full resolution before
-    downscaling; a filled rect cannot be recovered the way a blur can. Keep this tool OUT of
-    the permission allowlist — the approval prompt is the consent step.
+    save_as, format, view_only and scale work as in screenshot. Credential fields are filled
+    with opaque rectangles at full resolution before downscaling (unrecoverable, unlike blur).
     """
     return await _screenshot_impl(device, save_as, format, view_only, scale, mask_sensitive=True)
 
@@ -1822,7 +1815,7 @@ async def ui_tree(
 
     interactive_only=False also lists non-interactive nodes (own text only, no merged label).
     mode="optimal" (default) cuts labels at 80 chars with "…", so information may be missing;
-    mode="full" shows them whole. Prefer get_state unless the full tree is needed.
+    mode="full" shows them whole.
     """
     serial = await _resolve_device(device)
     activity = await _current_activity(serial)
@@ -1869,7 +1862,6 @@ async def logcat(
 
     tag: one tag or a list of tags (for example ["okhttp.OkHttpClient", "NAVIGATION_PATH"]);
     other tags silent. package: only that installed app's lines (by app uid).
-    HTTP logging (HttpLoggingInterceptor) is INFO: priority W or above hides it.
     """
     serial = await _resolve_device(device)
 
@@ -1904,15 +1896,11 @@ async def trace_flow(
 ) -> str:
     """Start recording the device logcat of one QA flow into trace_dir/logcat-<title>.log.
 
-    tags: record only these tags (for example ["okhttp.OkHttpClient", "NAVIGATION_PATH"]; OkHttp
-    logs as "OkHttp" before API 29). package: record
-    only that installed app's lines (by app uid, so an app restart keeps recording). Both
-    unset records everything.
-
-    Call it at the start of every QA test/flow, once per flow, with a short flow title and the
-    session scratchpad as trace_dir (absolute, inside /tmp or the system temp dir). The file holds
-    only this flow. It ends on trace_end, the next trace_flow, stop_emulator, kill_emulator or
-    server exit. An existing file is never overwritten: a -2, -3, ... suffix is added.
+    trace_dir must be absolute, inside /tmp or the system temp dir. tags: record only these
+    tags. package: record only that installed app's lines (by app uid, so an app restart keeps
+    recording). Both unset records everything. Recording ends on trace_end, the next
+    trace_flow, stop_emulator, kill_emulator or server exit. An existing file is never
+    overwritten: a -2, -3, ... suffix is added.
     """
     base_dir = _validate_trace_dir(trace_dir)
     slug = _flow_slug(title)
@@ -2011,9 +1999,9 @@ async def http_calls(source: str, slow_ms: int = 1500, marker_tags: list[str] | 
     Studio export) file in the project or temp dir. Needs the app's OkHttp
     HttpLoggingInterceptor (tag okhttp.OkHttpClient, or OkHttp before API 29).
     Call line: time METHOD path status ms size [SLOW over slow_ms]; status CANCELED is a call
-    the client cancelled.
-    marker_tags: tags (for example NAVIGATION_PATH) whose lines are shown between the calls,
-    to see which screen made which call. Headers and bodies are never shown.
+    the client cancelled, counted apart from failed.
+    marker_tags: tags (for example NAVIGATION_PATH) whose lines are shown between the calls.
+    Headers and bodies are never shown.
     """
     markers = marker_tags or []
     _logcat_filterspec(markers)  # validates the tags
@@ -2049,13 +2037,13 @@ async def tap(
     package: str | None = None,
     device: str | None = None,
 ) -> str:
-    """Tap a UI element: selector (fresh UI dump, no get_state needed first) or raw x, y.
+    """Tap a UI element by selector (takes its own UI dump) or raw x, y.
 
-    Selectors match text, content-desc and merged label, normalized: exact, then substring.
-    resource_id matches exactly or by suffix after ':id/'. Exactly one hit is tapped; several
-    hits or only fuzzy hits return candidates and tap nothing. `package` limits the match to one
-    app (e.g. to exclude a launcher). The result reports the target's pkg: verify it. x, y are
-    device pixels (image x scale, or `center`); raw coordinates are not hit-tested, no pkg.
+    Selectors match text, content-desc and merged label, normalized (Unicode, accents,
+    whitespace, case): exact, then substring. resource_id matches exactly or by suffix after
+    ':id/'. Exactly one hit is tapped; several hits or only fuzzy hits return candidates and
+    tap nothing. `package` limits the match to one app. The result reports the target's pkg.
+    x, y are device pixels; raw coordinates are not hit-tested and report no pkg.
     """
     serial = await _resolve_device(device)
     cx, cy, label, pkg = await _resolve_target(serial, resource_id, text, content_desc, x, y, package)
@@ -2214,8 +2202,8 @@ async def wait_for(
     """Wait until an element matching the selector is on screen (gone=True: until none is).
 
     Same matching as tap (exact, then substring; fuzzy hits do not count), but any number of
-    hits is fine. Polls fresh UI dumps for up to timeout_s (max 15). timeout_s=0 checks once:
-    use it as an assertion. On timeout returns an error with the closest elements.
+    hits is fine. Polls fresh UI dumps for up to timeout_s (max 15); timeout_s=0 checks once.
+    On timeout returns an error with the closest elements.
     """
     if not (resource_id or text or content_desc):
         raise ValueError("Provide a selector (resource_id/text/content_desc).")
@@ -2251,7 +2239,7 @@ async def network(
     """Turn airplane mode, wifi and mobile data on/off, then report all three states.
 
     Omitted toggles are left as they are; no args only reports. Airplane is applied first.
-    States come from global settings and can lag a second behind a toggle: call again to confirm.
+    States come from global settings and can lag a second behind a toggle.
     """
     serial = await _resolve_device(device)
     wanted = {"airplane": airplane, "wifi": wifi, "data": data}
@@ -2396,7 +2384,7 @@ async def run_steps(steps: list[dict], device: str | None = None) -> str:
 
     Each step is {"action": <tool name>, ...that tool's args}, without `device`. Actions: tap,
     long_press, swipe, scroll, input_text, clear_text, press_key, wait, wait_for, network,
-    launch_app, launch_activity, stop_app. Use wait_for as an assertion (timeout_s=0 checks once).
+    launch_app, launch_activity, stop_app.
     All steps are validated before any runs. Max 50 steps. Reports one line per step; on failure
     appends the get_state view of the screen. Example:
     [{"action": "launch_app", "package": "com.example"},
