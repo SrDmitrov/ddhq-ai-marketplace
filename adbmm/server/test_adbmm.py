@@ -291,6 +291,11 @@ def test_get_state_rejects_unknown_mode():
     assert asyncio.run(adbmm.get_state(mode="verbose")).startswith("Error: mode must be one of")
 
 
+def test_get_state_schema_enum_matches_screen_text_modes():
+    schema = adbmm.mcp._tool_manager.get_tool("get_state").parameters["properties"]["mode"]
+    assert schema["enum"] == list(adbmm.SCREEN_TEXT_MODES)
+
+
 def test_normalize_strips_diacritics():
     assert adbmm._normalize("Café  Ñandú") == "cafe nandu"
 
