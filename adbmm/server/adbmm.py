@@ -75,6 +75,7 @@ MAX_LABEL_CHARS = 80
 # get_state limits per mode, for both the element list and `Text:`:
 # (max entries per list, max chars per line or None for no cut).
 SCREEN_TEXT_MODES = {"optimal": (10, MAX_LABEL_CHARS), "full": (20, None)}
+ScreenTextMode = Literal["optimal", "full"]
 # A clickable scrollable container merges at most this many child labels (a list is not a label).
 MERGE_SCROLLABLE_MAX_PARTS = 3
 PROJECT_ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).resolve()
@@ -1632,7 +1633,7 @@ async def device_info(device: str | None = None) -> str:
 @mcp.tool()
 @_returns_errors
 async def get_state(
-    device: str | None = None, mode: Literal["optimal", "full"] = "optimal"
+    device: str | None = None, mode: ScreenTextMode = "optimal"
 ) -> str:
     """Primary observe tool: foreground package/activity + interactive elements, one round trip.
 
@@ -1641,8 +1642,8 @@ async def get_state(
     nearest labelled ancestor as `in "…"`. `center` is in device pixels (usable for tap x, y).
     Unlabelled layout containers are listed last. A final `Text:` line lists static text not
     already in a label. Modes apply to both lists:
-    mode="optimal" (default): max 10 entries per list, lines cut at 80 chars with "…".
-    mode="full": max 20 entries per list, never cut. Overflow ends with "+N more"; hidden
+    mode="optimal" (default): max 10 entries per list, lines cut at 80 chars with "…", so
+    information may be missing. mode="full": max 20 entries per list, lines shown whole. Overflow ends with "+N more"; hidden
     elements stay tappable by selector. Empty entries are usually loading placeholders.
     `Package:` is the package of the dumped screen; `Activity:` comes from window focus and
     is flagged when its package differs (focus lag, dialog or overlay).
@@ -1814,11 +1815,14 @@ async def screenshot_masked(
 
 @mcp.tool()
 @_returns_errors
-async def ui_tree(device: str | None = None, interactive_only: bool = True) -> str:
+async def ui_tree(
+    device: str | None = None, interactive_only: bool = True, mode: ScreenTextMode = "optimal"
+) -> str:
     """Dump the UI hierarchy: "label" id=… desc="…" class=… center=(x,y) per node.
 
     interactive_only=False also lists non-interactive nodes (own text only, no merged label).
-    Prefer get_state unless the full tree is needed.
+    mode="optimal" (default) cuts labels at 80 chars with "…", so information may be missing;
+    mode="full" shows them whole. Prefer get_state unless the full tree is needed.
     """
     serial = await _resolve_device(device)
     activity = await _current_activity(serial)
@@ -1828,7 +1832,8 @@ async def ui_tree(device: str | None = None, interactive_only: bool = True) -> s
         return "No UI nodes found."
 
     lines = [f"Package: {_screen_package(all_nodes, activity)}", f"{len(nodes)} node(s):"]
-    lines.extend(f"- {_node_line(n, with_class=True)}" for n in nodes)
+    max_chars = SCREEN_TEXT_MODES[mode][1]
+    lines.extend(f"- {_node_line(n, with_class=True, max_chars=max_chars)}" for n in nodes)
     return _truncate("\n".join(lines))
 
 

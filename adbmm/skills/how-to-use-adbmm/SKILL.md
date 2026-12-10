@@ -47,7 +47,7 @@ Edge cases:
 - get_state ends with a `Text:` line: static text not already in an element label (titles, status, empty-state and error messages).
 - Element lines carry widget state flags: [checked], [selected], [disabled]. An unlabelled button shows its nearest labelled ancestor as `in "..."` (display only, not matchable).
 - get_state `Package:` is the dumped screen's package. An `Activity:` line flagged "window focus differs" means focus lags the screen or a dialog/overlay is on top: trust the elements.
-- get_state modes apply to both lists (elements and Text): mode="optimal" (default) shows max 10 entries per list and cuts lines at 80 chars; mode="full" shows max 20 per list, uncut. Overflow ends with "+N more". Hidden elements stay tappable by selector. Use full when a cut line or hidden entry matters (dialog questions, order summaries, long lists).
+- get_state and ui_tree cut labels at 80 chars by default (mode="optimal"), so information may be missing; mode="full" shows them whole. In get_state, modes apply to both lists (elements and Text): optimal shows max 10 entries per list, full max 20. ui_tree has no entry cap. Overflow ends with "+N more". Hidden elements stay tappable by selector. Use full when a cut line or hidden entry matters (dialog questions, order summaries, long lists).
 - A `Screen: off` or `Screen: locked` line in get_state means call unlock(pin=...) before anything else. launch_app fails with "No activities found" on a device never unlocked since boot.
 - Loading placeholders (shimmer) appear as empty nodes: observe again before acting.
 - Limit: Compose input fields without resource-id or content-desc cannot be detected as sensitive.

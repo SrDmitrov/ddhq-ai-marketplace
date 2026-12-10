@@ -291,9 +291,27 @@ def test_get_state_rejects_unknown_mode():
     assert asyncio.run(adbmm.get_state(mode="verbose")).startswith("Error: mode must be one of")
 
 
-def test_get_state_schema_enum_matches_screen_text_modes():
-    schema = adbmm.mcp._tool_manager.get_tool("get_state").parameters["properties"]["mode"]
+@pytest.mark.parametrize("tool", ["get_state", "ui_tree"])
+def test_mode_schema_enum_matches_screen_text_modes(tool):
+    schema = adbmm.mcp._tool_manager.get_tool(tool).parameters["properties"]["mode"]
     assert schema["enum"] == list(adbmm.SCREEN_TEXT_MODES)
+
+
+def test_ui_tree_cuts_labels_by_default_and_not_in_full_mode(monkeypatch):
+    async def fake_resolve(device):
+        return "emulator-5554"
+
+    async def fake_activity(serial):
+        return f"{APP}/.Main"
+
+    async def fake_dump(serial):
+        return hierarchy(node(text="x" * 200, clickable=True))
+
+    monkeypatch.setattr(adbmm, "_resolve_device", fake_resolve)
+    monkeypatch.setattr(adbmm, "_current_activity", fake_activity)
+    monkeypatch.setattr(adbmm, "_dump_ui_tree", fake_dump)
+    assert '"' + "x" * 79 + '…"' in asyncio.run(adbmm.ui_tree())
+    assert '"' + "x" * 200 + '"' in asyncio.run(adbmm.ui_tree(mode="full"))
 
 
 def test_normalize_strips_diacritics():
