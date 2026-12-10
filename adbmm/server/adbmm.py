@@ -1446,23 +1446,29 @@ async def start_emulator(
 @mcp.tool()
 @_returns_errors
 async def build_install(
-    variant: str = "debug", module: str = "app", device: str | None = None, timeout_s: int = 900
+    variant: str = "debug",
+    module: str = "app",
+    device: str | None = None,
+    timeout_s: int = 900,
+    project_dir: str | None = None,
 ) -> str:
     """Build the app (debug) with Gradle and install it on the emulator.
 
     variant is a debug variant such as debug or devDebug; module is the Gradle module
     (default app, nested like feature:shop). Only :<module>:install<Variant> runs, from the
-    project root's gradlew. timeout_s is clamped to 60-1800. Output goes to a log file in
-    the temp dir.
+    project root's gradlew. project_dir builds a git worktree of the project instead (absolute,
+    or relative to the project root); pass it when working in a worktree. timeout_s is
+    clamped to 60-1800. Output goes to a log file in the temp dir.
     """
     global _build_failures
     if not BUILD_VARIANT_RE.fullmatch(variant):
         raise ValueError("variant must be debug or end with Debug, for example devDebug.")
     if not BUILD_MODULE_RE.fullmatch(module):
         raise ValueError("module must be a Gradle module path such as app or feature:shop.")
-    gradlew = PROJECT_ROOT / "gradlew"
+    root = await _build_root(project_dir)
+    gradlew = root / "gradlew"
     if not gradlew.is_file():
-        raise ValueError(f"No gradlew in {PROJECT_ROOT}; run Claude Code from the Android project root.")
+        raise ValueError(f"No gradlew in {root}; run Claude Code from the Android project root.")
     task = f":{module}:install{variant[0].upper()}{variant[1:]}"
     serial = await _resolve_device(device)
     if not os.environ.get("JAVA_HOME"):
@@ -1471,6 +1477,7 @@ async def build_install(
             "then reconnect adbmm (/mcp): the server reads env only at startup. "
             "On macOS, `/usr/libexec/java_home -V` lists installed JDKs."
         )
+    env = {**os.environ, "ANDROID_SERIAL": serial, **_sdk_env(root)}
     timeout_s = max(60, min(1800, timeout_s))
     log_path = Path(tempfile.gettempdir()) / "adbmm-gradle.log"
     loop = asyncio.get_running_loop()
@@ -1479,20 +1486,73 @@ async def build_install(
         str(gradlew),
         [task],
         timeout_s,
-        cwd=PROJECT_ROOT,
-        env={**os.environ, "ANDROID_SERIAL": serial},
+        cwd=root,
+        env=env,
         log_path=log_path,
     )
     if returncode == 0:
         _build_failures = 0
         duration = round(loop.time() - started)
-        return f"Built and installed {task} on {serial} in {duration}s. Log: {log_path}"
+        where = "" if root == PROJECT_ROOT else f" from {root}"
+        return f"Built and installed {task}{where} on {serial} in {duration}s. Log: {log_path}"
 
     _build_failures += 1
     if _build_failures == 1:
         tail = "\n".join(_decode(log_path.read_bytes()).splitlines()[-BUILD_LOG_TAIL_LINES:])
         return f"Build failed (exit {returncode}). Log: {log_path}\n{tail}"
     return f"Build failed (exit {returncode}). Log: {log_path}\nStop: report this log path to the user."
+
+
+async def _build_root(project_dir: str | None) -> Path:
+    """The checkout to build: the project root, or one of its git worktrees.
+
+    The server's root is fixed at startup, so a session that moved into a worktree
+    names it here. Only checkouts git lists for the project are accepted, so the tool
+    never runs a gradlew from anywhere else.
+    """
+    if not project_dir:
+        return PROJECT_ROOT
+    path = Path(project_dir).expanduser()
+    if not path.is_absolute():
+        path = PROJECT_ROOT / path
+    path = path.resolve()
+    if path == PROJECT_ROOT:
+        return path
+    try:
+        returncode, stdout, _ = await _run_process(
+            "git", ["-C", str(PROJECT_ROOT), "worktree", "list", "--porcelain"], DEFAULT_TIMEOUT
+        )
+    except OSError as e:
+        raise ValueError(f"Cannot list the git worktrees of {PROJECT_ROOT}: {e}")
+    worktrees = {
+        Path(line.removeprefix("worktree ")).resolve()
+        for line in _decode(stdout).splitlines()
+        if line.startswith("worktree ")
+    }
+    if returncode != 0 or path not in worktrees:
+        raise ValueError(
+            f"Refused: project_dir {path} is not the project root ({PROJECT_ROOT}) "
+            "or one of its git worktrees (git worktree list)."
+        )
+    return path
+
+
+def _sdk_env(root: Path) -> dict[str, str]:
+    """Env that tells Gradle where the SDK is when the checkout has no local.properties.
+
+    local.properties (sdk.dir) is gitignored, so a fresh git worktree has none. Gradle then
+    reads ANDROID_HOME; without it the build fails with "SDK location not found".
+    """
+    if (root / "local.properties").is_file() or os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT"):
+        return {}
+    sdk_root = _default_sdk_root()
+    if sdk_root and os.path.isdir(sdk_root):
+        return {"ANDROID_HOME": sdk_root}
+    raise ValueError(
+        f"SDK location unknown: {root} has no local.properties and ANDROID_HOME is not set. "
+        "Copy local.properties from the main checkout, or set ANDROID_HOME in the project's "
+        ".claude/settings.local.json env (absolute path)."
+    )
 
 
 @mcp.tool()

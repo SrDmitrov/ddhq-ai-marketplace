@@ -62,6 +62,7 @@ Edge cases:
 ## 5. Build and deploy
 
 - Order: start_emulator (headless unless the user asks for a window), build_install, launch_app, current_activity. If the app is not in the foreground, read logcat.
+- Working in a git worktree (for example after EnterWorktree): pass build_install project_dir=<the worktree path>. Without it, build_install builds the checkout the session started in, not the worktree.
 - After the first build failure you may fix the cause and retry once. After the second failure stop and report the log path to the user.
 - uninstall_app deletes the app and its data. Call it without asking only when build_install failed with INSTALL_FAILED_UPDATE_INCOMPATIBLE (signature mismatch), then retry build_install. Any other uninstall: ask the user first.
 
