@@ -3,11 +3,6 @@
 ## Important: road to 1.0
 - [ ] **⚠️ IMPORTANT: refactor the server and rebuild the MCP with a proper architecture before 1.0.** The server is one long, hard-to-read script (`server/adbmm.py`, ~2,500 lines). Split it into modules with clear ownership (device and emulator lifecycle, UI dump and selectors, actions, tracing, build and install, MCP tool registration) and keep the existing behavior and tests. Inspiration: [CursorTouch/Android-MCP](https://github.com/CursorTouch/Android-MCP/tree/master).
 
-## Open: fixes and upgrades
-- [ ] **Unknown `mode` value:** error (current) or silent fallback to `optimal`? Decision pending.
-- [ ] `ui_tree` still cuts labels at 80 characters. Decide whether it should be uncut, as the "full detail" tool.
-- [ ] **Token reduction:** audit tool descriptions and docstrings, and remove what repeats the skill. See [PLAN.md](PLAN.md). Done in 0.10.0: `server/INSTRUCTIONS.md` trimmed to the core rules (a test caps it at 4,000 chars; Claude Code cut it at ~4,200), and the usage guide moved into the `how-to-use-adbmm` skill.
-
 ## Phase 2: new features
 - [ ] **F2: loading awareness.** Add a `Loading:` hint to `get_state` (progress bars, empty lists, loader ids, the UI changing between two quick dumps).
 - [ ] **`wait_for` by activity.** `wait_for` waits for a selector only. Add an `activity` option.
