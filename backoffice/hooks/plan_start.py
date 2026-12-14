@@ -40,7 +40,7 @@ def main():
     if not project:
         return
     active = [e for e in backlog.entries(project) if e["status"] in BEFORE_PLAN.get(e["type"], ())
-              and e["folder"] and "/_finished/" not in e["folder"]]
+              and e["folder"] and not backlog.archived(e["folder"])]
     if not active:
         return
     run = bmlog.run_dir(project, event.get("session_id"), create=False)
