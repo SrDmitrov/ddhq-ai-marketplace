@@ -17,6 +17,11 @@ of its .claude/settings.json (set by the install-rules skill):
   local        commit, checkout and branch allowed; push blocked
   1            commit, push, checkout and branch allowed
 
+With DDHQ_ALLOW_GIT set to local or 1, `git pull --ff-only` is also allowed
+(remote and branch names, -q/-v and --no-rebase may follow; no git global
+options). It can only fast-forward, so it never writes a merge commit or
+rewrites history. Any other pull stays blocked.
+
 Exception: `git checkout` is allowed inside a linked worktree (not the main
 one), detected via the hook's cwd: a linked worktree's git dir
 (.git/worktrees/<name>) differs from the common git dir. The exception is off
@@ -74,6 +79,10 @@ READONLY_TAILS = {
         rf"({_S}({_CLEAN}|{_CLEAN_DRY}))*({_S}--)?({_S}{_POS})*"
     ),
 }
+
+# Fast-forward-only pull: --ff-only required, nothing that could merge or rebase.
+_PULL_OPT = r"-q|--quiet|-v|--verbose|--no-rebase|--ff-only"
+FF_ONLY_PULL = rf"({_S}({_PULL_OPT}|{_POS}))*{_S}--ff-only({_S}({_PULL_OPT}|{_POS}))*"
 
 # Commands that run another command given as their arguments.
 WRAPPERS = {"sudo", "env", "command", "exec", "nohup", "time", "nice", "xargs", "builtin", "timeout"}
@@ -245,8 +254,12 @@ def check(command, cwd="", allow="0"):
             return "branch-delete", text
         if subcmd not in dangerous:
             continue
+        tail = "".join(" " + a for a in args)
         tail_re = READONLY_TAILS.get(subcmd)
-        if tail_re is not None and re.fullmatch(tail_re, "".join(" " + a for a in args)):
+        if tail_re is not None and re.fullmatch(tail_re, tail):
+            continue
+        if (subcmd == "pull" and allow in ("local", "1") and not global_opts
+                and re.fullmatch(FF_ONLY_PULL, tail)):
             continue
         if (subcmd == "checkout" and not global_opts and cwd
                 and not _CHDIR.search(command) and in_linked_worktree(cwd)):

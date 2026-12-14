@@ -22,6 +22,7 @@ This repository is a Claude Code plugin marketplace (`ddhq-mkpl`, see `.claude-p
   - `chore/<short-desc>`: repo-wide work (docs, CLAUDE.md, marketplace).
 
   One feature or bugfix per branch.
+- **Hard rule:** run `git fetch` and `git pull --ff-only` before every commit and before creating a branch. A `basics` hook (`require_git_sync.py`) blocks a commit or a new branch when the last fetch is older than 15 minutes or the branch is behind its remote. A branch with no remote counterpart yet only needs the fetch.
 
 ## Finishing a change
 
