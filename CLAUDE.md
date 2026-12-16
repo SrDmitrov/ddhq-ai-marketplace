@@ -41,6 +41,7 @@ When a change or update to a plugin is finished:
    - Then realign the local branch with the remote: `git fetch origin && git reset --keep origin/<branch>`. The contents are identical; only the commit SHAs change.
    - The MCP cannot rewrite a pushed commit. A local amend of a pushed commit reaches GitHub as a new commit at the next push.
 4. **Open the PR** after the first push, with `create_pull_request` (base `develop`). The user reviews and merges it on GitHub. Never merge it yourself.
+5. **Return to `develop`** right after creating the PR: `git switch develop && git fetch origin && git pull --ff-only origin develop`. This rule is the explicit instruction to run that `git pull`.
 
 ### Local git vs GitHub MCP
 
