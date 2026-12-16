@@ -10,6 +10,10 @@
           },
           {
             "type": "command",
+            "command": "/usr/bin/python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/require_git_sync.py\""
+          },
+          {
+            "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/block-dangerous-file-ops.sh\""
           }
         ]

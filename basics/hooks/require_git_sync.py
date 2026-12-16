@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""PreToolUse hook: require a fresh fetch and pull before a commit or a new branch.
+
+Exit 2 => the tool call is denied and the message on stderr is shown to Claude.
+
+Checked git invocations (parsed with block_git_write_ops' tokenizer):
+
+  commit            git commit
+  branch creation   git switch -c/-C/--create/--force-create, git checkout -b/-B,
+                    git branch <name> [<start>] (not list or delete forms)
+
+Before one of them runs:
+
+  1. A fetch must have run in the last FETCH_MAX_AGE seconds (FETCH_HEAD mtime).
+  2. The branch involved must not be behind its remote counterpart:
+     commit: the current branch; branch creation: the start point when it is a
+     local branch, else the current branch. The remote counterpart is the
+     upstream, or origin/<same name>.
+
+A `git fetch` or `git pull` earlier in the same command counts as done, so
+`git fetch && git pull --ff-only && git commit ...` passes.
+
+The hook fails open: no git, no repo, no `origin` remote, a detached HEAD or a
+start point it cannot resolve are not reasons to block. It checks the
+directory the hook runs in (cwd), or the one given with `git -C <dir>`.
+
+Tests: python3 -m unittest test_require_git_sync (from this directory).
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from block_git_write_ops import git_invocation, segments, strip_heredocs, tokenize  # noqa: E402
+
+FETCH_MAX_AGE = 15 * 60
+SYNC_HINT = "Run `git fetch` and `git pull --ff-only` first."
+
+
+def git(repo, *args):
+    r = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def creates_branch(subcmd, args):
+    """Return (True, start_point or None) when the invocation creates a branch."""
+    flags = [a for a in args if a.startswith("-")]
+    pos = [a for a in args if not a.startswith("-")]
+    if subcmd == "switch" and any(f in ("-c", "-C", "--create", "--force-create")
+                                  or f.startswith(("--create=", "--force-create=")) for f in flags):
+        return True, pos[1] if len(pos) > 1 else None
+    if subcmd == "checkout" and any(f in ("-b", "-B") for f in flags):
+        return True, pos[1] if len(pos) > 1 else None
+    if subcmd == "branch" and pos and not flags:
+        return True, pos[1] if len(pos) > 1 else None
+    return False, None
+
+
+def repo_dir(cwd, global_opts):
+    repo = cwd or "."
+    for i, opt in enumerate(global_opts):
+        if opt == "-C" and i + 1 < len(global_opts):
+            repo = os.path.join(repo, global_opts[i + 1])
+    return repo
+
+
+def remote_of(repo, branch):
+    """Upstream of a local branch, else origin/<branch> when it exists."""
+    up = git(repo, "rev-parse", "--abbrev-ref", "--symbolic-full-name", branch + "@{upstream}")
+    if up:
+        return up
+    if git(repo, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + branch):
+        return "origin/" + branch
+    return None
+
+
+def problem(repo, branch, synced):
+    """Reason to block, or None."""
+    if git(repo, "rev-parse", "--is-inside-work-tree") != "true" or not git(repo, "remote", "get-url", "origin"):
+        return None
+    if synced:
+        return None
+    fetch_head = git(repo, "rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD")
+    try:
+        age = time.time() - os.path.getmtime(fetch_head)
+    except (TypeError, OSError):
+        age = None
+    if age is None or age > FETCH_MAX_AGE:
+        return "no `git fetch` in the last %d minutes" % (FETCH_MAX_AGE // 60)
+    if not branch or not git(repo, "rev-parse", "--verify", "--quiet", "refs/heads/" + branch):
+        return None
+    remote = remote_of(repo, branch)
+    behind = remote and git(repo, "rev-list", "--count", "%s..%s" % (branch, remote))
+    if behind and behind != "0":
+        return "%s is %s commit(s) behind %s" % (branch, behind, remote)
+    return None
+
+
+def check(command, cwd=""):
+    """Return (reason, segment) for the first commit or branch creation that is not synced."""
+    synced = False
+    for seg in segments(tokenize(strip_heredocs(command))):
+        inv = git_invocation(seg)
+        if not inv or not inv[1]:
+            continue
+        global_opts, subcmd, args = inv
+        if subcmd in ("fetch", "pull"):
+            synced = True
+            continue
+        if subcmd == "commit":
+            start = None
+        else:
+            is_create, start = creates_branch(subcmd, args)
+            if not is_create:
+                continue
+        repo = repo_dir(cwd, global_opts)
+        branch = start if start else git(repo, "symbolic-ref", "--short", "-q", "HEAD")
+        reason = problem(repo, branch, synced)
+        if reason:
+            return reason, " ".join(seg)
+    return None
+
+
+def main():
+    try:
+        data = json.load(sys.stdin)
+    except ValueError:
+        return 0
+    if data.get("tool_name") != "Bash":
+        return 0
+    hit = check((data.get("tool_input") or {}).get("command", ""), data.get("cwd", ""))
+    if not hit:
+        return 0
+    reason, segment = hit
+    print("Blocked (rule: git-sync): %s\n%s: %s" % (segment, reason, SYNC_HINT), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

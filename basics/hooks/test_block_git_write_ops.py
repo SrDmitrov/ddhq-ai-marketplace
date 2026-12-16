@@ -120,6 +120,17 @@ class TestAllowModes(unittest.TestCase):
                 self.assertIsNone(check(cmd, allow="local"))
         self.assertEqual(check("git push", allow="local")[0], "dangerous-subcmd 'push'")
 
+    def test_ff_only_pull(self):
+        for allow in ("local", "1"):
+            for cmd in ("git pull --ff-only", "git pull -q --ff-only origin develop", "git pull origin x --ff-only --no-rebase"):
+                with self.subTest(allow=allow, cmd=cmd):
+                    self.assertIsNone(check(cmd, allow=allow))
+            for cmd in ("git pull", "git pull origin develop", "git pull --rebase --ff-only",
+                        "git pull --ff-only --no-ff", "git -C x pull --ff-only", "git pull --ff-only -X ours"):
+                with self.subTest(allow=allow, cmd=cmd):
+                    self.assertEqual(check(cmd, allow=allow)[0], "dangerous-subcmd 'pull'")
+        self.assertEqual(check("git pull --ff-only")[0], "dangerous-subcmd 'pull'")
+
 
 class TestMessage(unittest.TestCase):
     def run_hook(self, command, cwd="/"):
