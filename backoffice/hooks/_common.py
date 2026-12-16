@@ -59,5 +59,5 @@ def current_branch(project):
 def plan_entries(project, text):
     """Active entries a plan concerns: the one on the current branch, else those the plan text names."""
     active = [e for e in backlog.entries(project) if e["status"] not in PLAN_SKIP and e["folder"]
-              and "/_finished/" not in e["folder"]]
+              and not backlog.archived(e["folder"])]
     return backlog.match_branch(current_branch(project), active) or backlog.match_text(text, active)

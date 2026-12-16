@@ -18,7 +18,7 @@ SubagentStop gate ── checks report + documents; commits checkpoint, last_upd
 
 | Actor | Writes |
 |---|---|
-| `bm.py` | `backlog.csv`, entry folders, `closure.md`, `.backoffice.json`, `_finished/` moves, the queue (direct writes denied) |
+| `bm.py` | `backlog.csv`, entry folders, `closure.md`, `.backoffice.json`, `_finished/` and `_closed/` moves, the queue (direct writes denied) |
 | BM agents | the documents of their entry, nothing else |
 | Main session | `<entry>/qa/` (QA evidence and `results.json`, no prompt); nothing else under the docs roots (`backlog.*` denied, entry documents ask) |
 
@@ -68,7 +68,7 @@ Requirements: Python 3.8+ as `python3`, git. Standard library only.
 
 ```
 bm.py submit                      packet on stdin (main session, through the handoff skills)
-bm.py sync [--kind K] [--quiet]   dates from files, pr_status (not with --quiet), _finished/ moves, attention lines (never sets merged)
+bm.py sync [--kind K] [--quiet]   dates from files, pr_status (not with --quiet), _finished/ and _closed/ moves, attention lines (never sets merged)
 bm.py validate [--kind K] [--entry SLUG]
 bm.py qa-report <entry>           validate <entry>/qa/results.json, write <entry>/qa_report.html
 bm.py queue                       open BM work, stuck items flagged

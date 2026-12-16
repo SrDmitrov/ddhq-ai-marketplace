@@ -31,7 +31,7 @@ import check_backlog  # noqa: E402
 import pull_request  # noqa: E402
 import qa_report  # noqa: E402
 import transcript  # noqa: E402
-from config import CHECKPOINT, CLOSURE, FINISHED, ConfigError, Project  # noqa: E402
+from config import CHECKPOINT, CLOSED, CLOSURE, FINISHED, ConfigError, Project  # noqa: E402
 
 FIELDS = ("kind", "entry", "new", "event", "refs", "severity", "priority", "report_date", "branch", "platforms",
           "reason", "note", "to", "with", "docs", "plan_file", "pr", "sources", "facts")
@@ -456,8 +456,8 @@ def submit_reclassify(project, kind, ev, name, folder, packet):
     """Move a `created` entry to the other kind; the other kind's BM then rewrites description.md as for `new`."""
     to = packet.pop("to")
     check_fields(dict(ev, fields={k: v for k, v in ev["fields"].items() if k != "to"}), packet)
-    if os.path.basename(os.path.dirname(folder)) == FINISHED:
-        raise Refused("%s is in %s/; reclassify only active entries" % (name, FINISHED))
+    if backlog.archived(folder):
+        raise Refused("%s is in %s/; reclassify only active entries" % (name, os.path.basename(os.path.dirname(folder))))
     _refuse_if_busy(project, name)
     title = backlog.title_of(project, name)
     out = Change()
@@ -507,7 +507,7 @@ def pr_refresh(project, kinds):
     targets = []
     for entry in backlog.entries(project, kinds):
         folder = entry["folder"]
-        if not folder or os.path.basename(os.path.dirname(folder)) == FINISHED or \
+        if not folder or backlog.archived(folder) or \
                 entry["row"].get("pr_status") in pull_request.FINAL:
             continue
         url = pull_request.url_of(folder)
@@ -570,17 +570,20 @@ def sync(project, kinds, quiet=False):
                 in_int = bool(branches) and all(b in integration or merged_by_log(project, "integration", b)
                                                 for b in branches)
                 in_rel = bool(branches) and all(b in release or merged_by_log(project, "release", b) for b in branches)
-                finished = folder and os.path.basename(os.path.dirname(folder)) == FINISHED
-                ready = (row["status"] == "deployed" and in_int and in_rel) or row["status"] == "closed"
+                closed = row["status"] == "closed"
+                has_closure = bool(folder) and os.path.isfile(os.path.join(folder, CLOSURE))
+                archive = CLOSED if closed else FINISHED
+                finished = bool(folder) and os.path.basename(os.path.dirname(folder)) == archive
+                ready = (row["status"] == "deployed" and in_int and in_rel) or (closed and has_closure)
                 moving = folder and not finished and ready and older_than(row["last_update"], hours)
                 if moving:
-                    target = os.path.join(project.root(kind), FINISHED, os.path.basename(folder))
+                    target = os.path.join(project.root(kind), archive, os.path.basename(folder))
                     if os.path.exists(target):
-                        attention.append("- attention: %s: already in %s/, not moved" % (label, FINISHED))
+                        attention.append("- attention: %s: already in %s/, not moved" % (label, archive))
                     else:
                         os.makedirs(os.path.dirname(target), exist_ok=True)
                         os.rename(folder, target)
-                        out.lines.append("- %s: moved to %s/" % (label, FINISHED))
+                        out.lines.append("- %s: moved to %s/" % (label, archive))
                 if quiet or finished:
                     continue
                 if row["status"] == "deployed" and folder and not moving:
@@ -589,6 +592,10 @@ def sync(project, kinds, quiet=False):
                            else "not merged into %s" % project.branch_ref("release") if not in_rel
                            else "waits finish_after_hours (%sh) from last_update %s" % (hours, row["last_update"]))
                     attention.append("- attention: %s: deployed, not in %s/: %s" % (label, FINISHED, why))
+                if closed and folder and not moving:
+                    why = ("no %s" % CLOSURE if not has_closure
+                           else "waits finish_after_hours (%sh) from last_update %s" % (hours, row["last_update"]))
+                    attention.append("- attention: %s: closed, not in %s/: %s" % (label, CLOSED, why))
                 if row["awaiting_feedback"] == "yes":
                     attention.append("- attention: %s: awaiting feedback" % label)
                 if row["status"] == "created" and row["technical_priority"] == "yes":
@@ -925,7 +932,7 @@ def main(argv=None):
     p_q.add_argument("action", nargs="?", default="list", choices=("list", "requeue", "drop"))
     p_q.add_argument("ids", nargs="*")
     p_q.add_argument("--note", default="", help="why the items are dropped")
-    p_sync = sub.add_parser("sync", help="refresh dates, merges and _finished/ moves")
+    p_sync = sub.add_parser("sync", help="refresh dates, merges and _finished/, _closed/ moves")
     p_sync.add_argument("--kind", default="all")
     p_sync.add_argument("--quiet", action="store_true", help="dates and moves only, no output")
     p_val = sub.add_parser("validate", help="validate backlog.csv and entry folders")
