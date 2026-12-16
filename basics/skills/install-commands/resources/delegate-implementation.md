@@ -20,6 +20,7 @@ For both worker options, invoke worker subagents (one or more if justified) foll
 - A worktree does not get gitignored files (`local.properties`, `.env`, ...) unless the project root has a `.worktreeinclude` file (`.gitignore` syntax). If the build needs such files and the file is missing, propose one to the user before the first spawn.
 - Claude Code keeps the worktree once it has changes or commits. For later phases and fixes, resume the same worker with `SendMessage`: a new spawn creates another worktree.
 - The main session stays in the main checkout. It never `cd`s into the worktree: it reads it with `git -C <path>` and absolute paths.
+- Any flow that relies on files in the main checkout (trackers, docs, tools that live there) runs in the main session, outside the worktree. The worker never does it.
 - Never remove the worktree. When the work is merged, give the user the command: `git worktree remove <path>`.
 
 ## Main session option
