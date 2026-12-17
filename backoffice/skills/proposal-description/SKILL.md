@@ -25,7 +25,8 @@ Writes `description.md`: what is asked and by whom, before any evaluation.
 1. Fill the template: what is asked, its origin, the priority only if the source states it, the referenced material. Describe only: no evaluation, no analysis, no plan.
 2. Never invent. A missing fact goes in `Información faltante / inconsistencias`; a fact the document cannot do without is also a `Needs:` line.
 3. `reclassify`: the old `description.md`, its evidences and the packet are the sources. Keep every fact and evidence link; fill `Reclasificación` from the packet `facts`.
-4. A source that differs from the main session's paraphrase: state both versions in the file only if the session did; otherwise report the difference.
+4. `TL;DR`: a 30-45 second pitch of the entry for anyone on the team (PM, client, developer). 2-4 short sentences: what is asked, for whom, what it brings. Plain words, slightly technical: keep only the technical term the reader needs. Write it last, from the filled sections; it adds no fact of its own. Rewrite it whenever the description changes.
+5. A source that differs from the main session's paraphrase: state both versions in the file only if the session did; otherwise report the difference.
 
 ## Evidence
 

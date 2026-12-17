@@ -8,7 +8,7 @@ import re
 import tempfile
 import time
 
-from config import FINISHED
+from config import ARCHIVES
 
 LOCK_TIMEOUT = 20
 SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -123,10 +123,20 @@ def title_of(project, folder_name):
     return folder_name.split("_", 1)[1] if "_" in folder_name else ""
 
 
+def bases(root):
+    """Directories that hold entry folders: the kind root and its archives (_finished/, _closed/)."""
+    return [root] + [os.path.join(root, a) for a in ARCHIVES]
+
+
+def archived(folder):
+    """True when an entry folder sits in an archive (_finished/ or _closed/)."""
+    return bool(folder) and os.path.basename(os.path.dirname(folder)) in ARCHIVES
+
+
 def find_folders(root, title):
-    """Every folder `*_<title>` in root and root/_finished (slugs have no underscore, so the match is exact)."""
+    """Every folder `*_<title>` in root and its archives (slugs have no underscore, so the match is exact)."""
     hits = []
-    for base in (root, os.path.join(root, FINISHED)):
+    for base in bases(root):
         for path in sorted(glob.glob(os.path.join(glob.escape(base), "*_" + glob.escape(title)))):
             if os.path.isdir(path):
                 hits.append(path)
@@ -139,9 +149,9 @@ def find_folder(root, title):
 
 
 def locate(project, folder_name):
-    """(kind, path) of an entry folder by name, searching every kind root and its _finished/. None if absent."""
+    """(kind, path) of an entry folder by name, searching every kind root and its archives. None if absent."""
     for kind in project.kinds:
-        for base in (project.root(kind), os.path.join(project.root(kind), FINISHED)):
+        for base in bases(project.root(kind)):
             path = os.path.join(base, folder_name)
             if os.path.isdir(path):
                 return kind, path

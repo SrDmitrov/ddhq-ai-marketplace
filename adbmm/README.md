@@ -68,6 +68,7 @@ Tool names are `mcp__plugin_adbmm_adbmm__<tool>`. Agents must use these tools, n
 - Observe: `get_state`, `screenshot`, `screenshot_masked`, `ui_tree`, `current_activity`, `notifications`, `logcat`, `dumpsys`
 - Input: `tap`, `long_press`, `swipe`, `scroll`, `input_text`, `clear_text`, `press_key`, `unlock`, `wait`, `wait_for`
 - Network: `network` (airplane mode, wifi, mobile data)
+- Screen reader: `talkback` (on/off, focus, next/previous, activate, scroll, spoken-text state through real TalkBack gestures sent with the emulator console)
 - Scripted test: `run_steps` (a list of actions in one call, stops at the first failure)
 - Trace: `trace_flow`, `trace_end`, `trace_status`, `trace_save`, `http_calls`
 
@@ -84,6 +85,8 @@ A tool call with an argument the tool does not define fails with `<tool>: unknow
 `http_calls(source, slow_ms=1500, marker_tags=[...])` summarizes the OkHttp calls of a flow: one line per call (time, method, path, status, ms, size, `SLOW`), then totals. A call the client cancelled (`IOException: Canceled`) shows `CANCELED` and has its own count, apart from failed. `source` is a flow title, or a `.log`/`.txt` (`-v threadtime`) or `.logcat` (Android Studio export) file in the project or temp dir. `marker_tags` lines (for example the app's navigation tags) are shown between the calls. It needs the app's `HttpLoggingInterceptor` and never shows headers or bodies. Its default logger logs at INFO with the tag `okhttp.OkHttpClient` on API 29+ (`OkHttp` before), and `http_calls` reads both.
 
 `build_install(variant="debug", module="app")` runs `:<module>:install<Variant>`. Only debug variants are accepted, so release and signing tasks stay unreachable.
+
+The server fixes its project root at startup, and entering a git worktree (for example with `EnterWorktree`) does not restart it. To build a worktree, pass `project_dir` (absolute, or relative to the project root). It must be the project root or a path that `git worktree list` shows for it, so no other `gradlew` can run. A fresh worktree has no `local.properties` (gitignored): if `ANDROID_HOME` and `ANDROID_SDK_ROOT` are unset too, `build_install` passes the OS default SDK location as `ANDROID_HOME`, or fails with a hint when that does not exist. Screenshots and `http_calls` files stay under the project root.
 
 ## Skill
 

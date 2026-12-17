@@ -2,7 +2,6 @@
 import os
 
 import backlog
-from config import FINISHED
 
 TEXT = {".md", ".txt", ".log", ".json", ".csv", ".xml", ".yaml", ".yml", ".html", ".py", ".kt", ".sql", ".diff"}
 IMAGE = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
@@ -28,7 +27,7 @@ def payload(project):
 
 
 def stamp(project):
-    """Changes when any file under the kind roots changes (rows, documents, moves to _finished/)."""
+    """Changes when any file under the kind roots changes (rows, documents, moves to _finished/ or _closed/)."""
     latest, count = 0, 0
     for kind in project.kinds:
         for base, dirs, files in os.walk(project.root(kind)):
@@ -48,7 +47,7 @@ def entry_path(project, kind, folder, rel=""):
         return None
     root = os.path.realpath(project.root(kind))
     entry = os.path.realpath(os.path.join(root, folder))
-    if os.path.dirname(entry) not in (root, os.path.join(root, FINISHED)):
+    if os.path.dirname(entry) not in backlog.bases(root):
         return None
     path = os.path.realpath(os.path.join(entry, rel))
     if path != entry and not path.startswith(entry + os.sep):

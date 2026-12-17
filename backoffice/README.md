@@ -18,7 +18,7 @@ SubagentStop gate ── checks report + documents; commits checkpoint, last_upd
 
 | Actor | Writes |
 |---|---|
-| `bm.py` | `backlog.csv`, entry folders, `closure.md`, `.backoffice.json`, `_finished/` moves, the queue (direct writes denied) |
+| `bm.py` | `backlog.csv`, entry folders, `closure.md`, `.backoffice.json`, `_finished/` and `_closed/` moves, the queue (direct writes denied) |
 | BM agents | the documents of their entry, nothing else |
 | Main session | `<entry>/qa/` (QA evidence and `results.json`, no prompt); nothing else under the docs roots (`backlog.*` denied, entry documents ask) |
 
@@ -49,6 +49,10 @@ Before an entry's plan is approved, the session asks which QA the user wants (`f
 - GitHub: `gh pr view`, with the `gh` login.
 - Bitbucket Cloud: the REST API, with `BITBUCKET_TOKEN` in the environment: a workspace or repository access token (Bearer), or an Atlassian API token with `BITBUCKET_USER` set to its account email (Basic). Without it, an attention line says the status was not read.
 
+## Jira tickets
+
+The `jira-ticket` skill drafts the Jira description of an entry, or of every entry without a tracker reference, into `<entry>/jira-ticket.md` from its template. It checks Jira for an existing ticket first and verifies every cause line in the code. It never creates or edits Jira issues. It runs in the main session only: the guard denies it to every subagent, and lets the main session write `jira-ticket.md` without asking.
+
 ## Setup in a project
 
 1. Install the plugin from the `ddhq-mkpl` marketplace. Until a project has `.claude/backoffice.json`, every hook exits silently.
@@ -68,7 +72,7 @@ Requirements: Python 3.8+ as `python3`, git. Standard library only.
 
 ```
 bm.py submit                      packet on stdin (main session, through the handoff skills)
-bm.py sync [--kind K] [--quiet]   dates from files, pr_status (not with --quiet), _finished/ moves, attention lines (never sets merged)
+bm.py sync [--kind K] [--quiet]   dates from files, pr_status (not with --quiet), _finished/ and _closed/ moves, attention lines (never sets merged)
 bm.py validate [--kind K] [--entry SLUG]
 bm.py qa-report <entry>           validate <entry>/qa/results.json, write <entry>/qa_report.html
 bm.py queue                       open BM work, stuck items flagged
@@ -116,7 +120,7 @@ Hooks append to `<state_dir>/logs/<date>_<session>/events.jsonl` and archive BM 
 kinds.json              per kind: statuses, events, fields, board columns, agent, handoff skill
 config.example.json     project configuration template
 agents/                 backoffice-manager-bugs, backoffice-manager-proposals
-skills/                 setup, qa (shared QA harness, report template, platform references), create-pr (shared PR procedure, stack templates) and create-pr-<provider>, backoffice-format (shared), bug-*/proposal-* handoff and file skills with templates
+skills/                 setup, qa (shared QA harness, report template, platform references), create-pr (shared PR procedure, stack templates) and create-pr-<provider>, jira-ticket (main session only), backoffice-format (shared), bug-*/proposal-* handoff and file skills with templates
 hooks/                  hooks.json and the hook scripts
 scripts/                bm.py and its modules, setup.py, bm_report.py, board_server.py (MCP + HTTP)
 .mcp.json               starts board_server.py with each session

@@ -9,7 +9,9 @@ import subprocess
 
 PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG_NAME = os.path.join(".claude", "backoffice.json")
-FINISHED = "_finished"
+FINISHED = "_finished"  # deployed entries
+CLOSED = "_closed"  # closed entries (closure.md)
+ARCHIVES = (FINISHED, CLOSED)
 CHECKPOINT = ".backoffice.json"
 CLOSURE = "closure.md"
 
