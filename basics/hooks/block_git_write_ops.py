@@ -186,7 +186,8 @@ def segments(tokens):
 
 
 def git_invocation(seg):
-    """Return (global_opts, subcmd, args) if the segment runs git, else None."""
+    """Return (global_opts, subcmd, args) if the segment runs git, else None. global_opts keeps option values
+    (`-C <dir>` gives ["-C", "<dir>"])."""
     i = 0
     while i < len(seg) and _ASSIGNMENT.match(seg[i]):
         i += 1
@@ -202,9 +203,11 @@ def git_invocation(seg):
     i += 1
     global_opts = []
     while i < len(seg) and seg[i].startswith("-"):
-        global_opts.append(seg[i])
         if seg[i] in GIT_OPTS_WITH_VALUE:
+            global_opts.extend(seg[i:i + 2])
             i += 1
+        else:
+            global_opts.append(seg[i])
         i += 1
     if i >= len(seg):
         return global_opts, None, []
