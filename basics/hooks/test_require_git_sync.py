@@ -29,10 +29,16 @@ class TestCreatesBranch(unittest.TestCase):
             ("checkout", ["-b", "x", "origin/develop"], (True, "origin/develop")),
             ("branch", ["x"], (True, None)),
             ("branch", ["x", "develop"], (True, "develop")),
+            ("branch", ["--track", "x", "origin/main"], (True, "origin/main")),
+            ("branch", ["--track=direct", "-f", "x", "main"], (True, "main")),
+            ("branch", ["-c", "x"], (True, None)),
+            ("branch", ["-C", "old", "x"], (True, "old")),
             ("switch", ["develop"], (False, None)),
             ("checkout", ["main"], (False, None)),
             ("branch", ["--list"], (False, None)),
             ("branch", ["-m", "a", "b"], (False, None)),
+            ("branch", ["-d", "x"], (False, None)),
+            ("branch", ["-u", "origin/main", "x"], (False, None)),
         ]
         for subcmd, args, want in cases:
             with self.subTest(subcmd=subcmd, args=args):
@@ -91,6 +97,11 @@ class TestRepo(unittest.TestCase):
         self.fetch_head_age(16 * 60)
         self.assertIsNone(check("git fetch && git pull --ff-only && git commit -m x", cwd=self.repo))
         self.assertIsNotNone(check("git commit -m x && git fetch", cwd=self.repo))
+
+    def test_sync_of_another_repo_does_not_count(self):
+        self.fetch_head_age(16 * 60)
+        self.assertIsNotNone(check("git -C %s fetch && git commit -m x" % self.seed, cwd=self.repo))
+        self.assertIsNone(check("git -C %s fetch && git commit -m x" % self.repo, cwd=self.tmp))
 
     def test_other_commands_and_no_origin_pass(self):
         self.fetch_head_age(16 * 60)

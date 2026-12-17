@@ -7,7 +7,8 @@ Checked git invocations (parsed with block_git_write_ops' tokenizer):
 
   commit            git commit
   branch creation   git switch -c/-C/--create/--force-create, git checkout -b/-B,
-                    git branch <name> [<start>] (not list or delete forms)
+                    git branch [--track|--no-track|-f|-c|-C ...] <name> [<start>]
+                    (not list, delete, move or upstream forms)
 
 Before one of them runs:
 
@@ -17,8 +18,9 @@ Before one of them runs:
      local branch, else the current branch. The remote counterpart is the
      upstream, or origin/<same name>.
 
-A `git fetch` or `git pull` earlier in the same command counts as done, so
-`git fetch && git pull --ff-only && git commit ...` passes.
+A `git fetch` or `git pull` earlier in the same command, in the same repository,
+counts as done, so `git fetch && git pull --ff-only && git commit ...` passes
+but `git -C ../other fetch && git commit ...` does not.
 
 The hook fails open: no git, no repo, no `origin` remote, a detached HEAD or a
 start point it cannot resolve are not reasons to block. It checks the
@@ -38,6 +40,9 @@ from block_git_write_ops import git_invocation, segments, strip_heredocs, tokeni
 
 FETCH_MAX_AGE = 15 * 60
 SYNC_HINT = "Run `git fetch` and `git pull --ff-only` first."
+# `git branch` options that still create a branch; any other option (list, delete, move, upstream...) does not.
+BRANCH_CREATE_FLAGS = {"-t", "--track", "--no-track", "-f", "--force", "-q", "--quiet", "--recurse-submodules"}
+BRANCH_COPY_FLAGS = {"-c", "-C", "--copy"}  # git branch -c [<old>] <new>: the new branch starts at <old>
 
 
 def git(repo, *args):
@@ -54,9 +59,17 @@ def creates_branch(subcmd, args):
         return True, pos[1] if len(pos) > 1 else None
     if subcmd == "checkout" and any(f in ("-b", "-B") for f in flags):
         return True, pos[1] if len(pos) > 1 else None
-    if subcmd == "branch" and pos and not flags:
+    if subcmd == "branch" and pos and all(f in BRANCH_CREATE_FLAGS or f in BRANCH_COPY_FLAGS
+                                          or f.startswith("--track=") for f in flags):
+        if any(f in BRANCH_COPY_FLAGS for f in flags):
+            return True, pos[0] if len(pos) > 1 else None
         return True, pos[1] if len(pos) > 1 else None
     return False, None
+
+
+def toplevel(repo):
+    """Key that identifies the repository of `repo`, so a sync counts only for its own repository."""
+    return git(repo, "rev-parse", "--show-toplevel") or os.path.realpath(repo)
 
 
 def repo_dir(cwd, global_opts):
@@ -101,14 +114,14 @@ def problem(repo, branch, synced):
 
 def check(command, cwd=""):
     """Return (reason, segment) for the first commit or branch creation that is not synced."""
-    synced = False
+    synced = set()  # repositories fetched or pulled earlier in the command
     for seg in segments(tokenize(strip_heredocs(command))):
         inv = git_invocation(seg)
         if not inv or not inv[1]:
             continue
         global_opts, subcmd, args = inv
         if subcmd in ("fetch", "pull"):
-            synced = True
+            synced.add(toplevel(repo_dir(cwd, global_opts)))
             continue
         if subcmd == "commit":
             start = None
@@ -118,7 +131,7 @@ def check(command, cwd=""):
                 continue
         repo = repo_dir(cwd, global_opts)
         branch = start if start else git(repo, "symbolic-ref", "--short", "-q", "HEAD")
-        reason = problem(repo, branch, synced)
+        reason = problem(repo, branch, toplevel(repo) in synced)
         if reason:
             return reason, " ".join(seg)
     return None
