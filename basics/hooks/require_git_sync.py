@@ -24,7 +24,8 @@ but `git -C ../other fetch && git commit ...` does not.
 
 The hook fails open: no git, no repo, no `origin` remote, a detached HEAD or a
 start point it cannot resolve are not reasons to block. It checks the
-directory the hook runs in (cwd), or the one given with `git -C <dir>`.
+repository git itself would use: the hook's cwd plus the command's global
+options (`-C <dir>`, `--git-dir`, `--work-tree`...).
 
 Tests: python3 -m unittest test_require_git_sync (from this directory).
 """
@@ -47,16 +48,20 @@ BRANCH_COPY_FLAGS = {"-c", "-C", "--copy"}  # git branch -c [<old>] <new>: the n
 
 
 def git(repo, *args):
-    r = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
+    """Run git in `repo`: the argument list that selects the repository (see target)."""
+    r = subprocess.run(["git", *repo, *args], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else None
 
 
 def creates_branch(subcmd, args):
     """Return (True, start_point or None) when the invocation creates a branch."""
-    flags = [a for a in args if a.startswith("-")]
+    # `--` ends the options: every token after it is positional.
+    end = args.index("--") if "--" in args else len(args)
+    opts, rest = args[:end], args[end + 1:]
+    flags = [a for a in opts if a.startswith("-")]
     # Split short-option clusters (`-fq` -> `-f`, `-q`) so they match the single flags below.
     flags = [g for f in flags for g in ([f] if f.startswith("--") else [f"-{c}" for c in f[1:]])]
-    pos = [a for a in args if not a.startswith("-")]
+    pos = [a for a in opts if not a.startswith("-")] + rest
     if subcmd == "switch" and any(f in ("-c", "-C", "--create", "--force-create")
                                   or f.startswith(("--create=", "--force-create=")) for f in flags):
         return True, pos[1] if len(pos) > 1 else None
@@ -70,17 +75,15 @@ def creates_branch(subcmd, args):
     return False, None
 
 
-def toplevel(repo):
+def target(cwd, global_opts):
+    """Git arguments that select the invocation's repository: its global options (-C, --git-dir,
+    --work-tree...) applied from cwd, so git resolves them exactly as the real command would."""
+    return ["-C", cwd or ".", *global_opts]
+
+
+def repo_key(repo):
     """Key that identifies the repository of `repo`, so a sync counts only for its own repository."""
-    return git(repo, "rev-parse", "--show-toplevel") or os.path.realpath(repo)
-
-
-def repo_dir(cwd, global_opts):
-    repo = cwd or "."
-    for i, opt in enumerate(global_opts):
-        if opt == "-C" and i + 1 < len(global_opts):
-            repo = os.path.join(repo, global_opts[i + 1])
-    return repo
+    return git(repo, "rev-parse", "--absolute-git-dir") or tuple(repo)
 
 
 def remote_of(repo, branch):
@@ -124,7 +127,7 @@ def check(command, cwd=""):
             continue
         global_opts, subcmd, args = inv
         if subcmd in ("fetch", "pull"):
-            synced.add(toplevel(repo_dir(cwd, global_opts)))
+            synced.add(repo_key(target(cwd, global_opts)))
             continue
         if subcmd == "commit":
             start = None
@@ -132,9 +135,9 @@ def check(command, cwd=""):
             is_create, start = creates_branch(subcmd, args)
             if not is_create:
                 continue
-        repo = repo_dir(cwd, global_opts)
+        repo = target(cwd, global_opts)
         branch = start if start else git(repo, "symbolic-ref", "--short", "-q", "HEAD")
-        reason = problem(repo, branch, toplevel(repo) in synced)
+        reason = problem(repo, branch, repo_key(repo) in synced)
         if reason:
             return reason, " ".join(seg)
     return None

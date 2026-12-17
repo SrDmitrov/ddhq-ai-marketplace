@@ -37,6 +37,8 @@ class TestCreatesBranch(unittest.TestCase):
             ("branch", ["-fq", "x", "main"], (True, "main")),
             ("branch", ["-fc", "old", "x"], (True, "old")),
             ("branch", ["-mf", "a", "b"], (False, None)),
+            ("branch", ["--", "x"], (True, None)),
+            ("branch", ["-f", "--", "x", "main"], (True, "main")),
             ("switch", ["develop"], (False, None)),
             ("checkout", ["main"], (False, None)),
             ("branch", ["--list"], (False, None)),
@@ -106,6 +108,10 @@ class TestRepo(unittest.TestCase):
         self.fetch_head_age(16 * 60)
         self.assertIsNotNone(check("git -C %s fetch && git commit -m x" % self.seed, cwd=self.repo))
         self.assertIsNone(check("git -C %s fetch && git commit -m x" % self.repo, cwd=self.tmp))
+        other_git_dir = os.path.join(self.seed, ".git")
+        self.assertIsNotNone(check("git --git-dir %s fetch && git commit -m x" % other_git_dir, cwd=self.repo))
+        self.assertIsNotNone(check("git --git-dir=%s fetch && git commit -m x" % other_git_dir, cwd=self.repo))
+        self.assertIsNone(check("git --git-dir .git fetch && git commit -m x", cwd=self.repo))
 
     def test_other_commands_and_no_origin_pass(self):
         self.fetch_head_age(16 * 60)
