@@ -12,12 +12,15 @@ import json
 import os
 import re
 import subprocess
+import time
 import urllib.error
 import urllib.request
 
 DOC = "pull-request.md"
 FINAL = ("merged",)  # a closed GitHub PR can be reopened
 TIMEOUT = 8
+ATTEMPTS = 3  # Bitbucket reads: a truncated or dropped response is tried again
+RETRY_DELAY = 1  # seconds between attempts
 GITHUB = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+")
 BITBUCKET = re.compile(r"https://bitbucket\.org/([\w.-]+)/([\w.-]+)/pull-requests/(\d+)")
 
@@ -78,13 +81,19 @@ def _bitbucket(workspace, repo, number):
     request = urllib.request.Request(
         "https://api.bitbucket.org/2.0/repositories/%s/%s/pullrequests/%s" % (workspace, repo, number),
         headers={"Authorization": auth, "Accept": "application/json"})
-    try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
-            data = json.load(response)
-    except urllib.error.HTTPError as e:
-        raise PrError("Bitbucket answered HTTP %d" % e.code)
-    except (OSError, ValueError, http.client.HTTPException) as e:  # HTTPException: truncated body, dropped connection
-        raise PrError("Bitbucket request failed: %s" % e)
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+                data = json.load(response)
+            break
+        except urllib.error.HTTPError as e:
+            raise PrError("Bitbucket answered HTTP %d" % e.code)
+        except http.client.HTTPException as e:  # truncated body, dropped connection: often transient, so retried
+            if attempt == ATTEMPTS:
+                raise PrError("Bitbucket request failed after %d attempts: %s" % (ATTEMPTS, e))
+            time.sleep(RETRY_DELAY)
+        except (OSError, ValueError) as e:
+            raise PrError("Bitbucket request failed: %s" % e)
     state = data.get("state")
     if state == "MERGED":
         return "merged"
