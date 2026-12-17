@@ -13,6 +13,13 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 export const isSecretName = (name: string): boolean =>
   SECRET_WORDS.test(name) && !NOT_SECRET_NAME.test(name)
 
+// Claude Code keeps session UUIDs in vars like CLAUDE_CODE_SESSION_OWNER or *_CHILD_SESSION.
+// A UUID value counts only under a credential word (HEROKU_API_KEY), not SESSION or COOKIE alone.
+const isSecretEnv = (name: string, value: string): boolean =>
+  UUID.test(value)
+    ? isSecretName(name.replace(/SESSION|COOKIE/gi, ''))
+    : isSecretName(name) || isHighEntropy(value)
+
 const entropy = (s: string): number => {
   const counts = new Map<string, number>()
   for (const c of s) counts.set(c, (counts.get(c) ?? 0) + 1)
@@ -34,7 +41,7 @@ export const pickSecrets = (env: Record<string, string>): string[] =>
   [
     ...new Set(
       Object.entries(env)
-        .filter(([k, v]) => v.length >= MIN_SECRET_LENGTH && (isSecretName(k) || isHighEntropy(v)))
+        .filter(([k, v]) => v.length >= MIN_SECRET_LENGTH && isSecretEnv(k, v))
         .map(([, v]) => v),
     ),
   ].sort((a, b) => b.length - a.length)
