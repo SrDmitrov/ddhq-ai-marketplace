@@ -41,7 +41,8 @@ from block_git_write_ops import git_invocation, segments, strip_heredocs, tokeni
 FETCH_MAX_AGE = 15 * 60
 SYNC_HINT = "Run `git fetch` and `git pull --ff-only` first."
 # `git branch` options that still create a branch; any other option (list, delete, move, upstream...) does not.
-BRANCH_CREATE_FLAGS = {"-t", "--track", "--no-track", "-f", "--force", "-q", "--quiet", "--recurse-submodules"}
+BRANCH_CREATE_FLAGS = {"-t", "--track", "--no-track", "-f", "--force", "-q", "--quiet", "--recurse-submodules",
+                       "--create-reflog", "--no-create-reflog"}
 BRANCH_COPY_FLAGS = {"-c", "-C", "--copy"}  # git branch -c [<old>] <new>: the new branch starts at <old>
 
 
@@ -53,6 +54,8 @@ def git(repo, *args):
 def creates_branch(subcmd, args):
     """Return (True, start_point or None) when the invocation creates a branch."""
     flags = [a for a in args if a.startswith("-")]
+    # Split short-option clusters (`-fq` -> `-f`, `-q`) so they match the single flags below.
+    flags = [g for f in flags for g in ([f] if f.startswith("--") else [f"-{c}" for c in f[1:]])]
     pos = [a for a in args if not a.startswith("-")]
     if subcmd == "switch" and any(f in ("-c", "-C", "--create", "--force-create")
                                   or f.startswith(("--create=", "--force-create=")) for f in flags):
