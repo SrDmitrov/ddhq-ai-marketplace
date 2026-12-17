@@ -499,6 +499,8 @@ def _read_pr(url):
         return pull_request.status(url), None
     except pull_request.PrError as e:
         return None, str(e)
+    except Exception as e:  # one PR's unexpected failure must never abort sync
+        return None, "%s: %s" % (type(e).__name__, e)
 
 
 def pr_refresh(project, kinds):
