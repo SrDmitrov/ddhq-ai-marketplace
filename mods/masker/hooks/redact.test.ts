@@ -80,6 +80,9 @@ test('picks env secrets by name or entropy, skips ordinary vars', () => {
   expect(isHighEntropy(UUID_A)).toBe(false)
   // A UUID-shaped key is still picked by its secret name.
   expect(pickSecrets({ HEROKU_API_KEY: UUID_B })).toEqual([UUID_B])
+  expect(pickSecrets({ CLAUDE_CODE_SESSION_ACCESS_TOKEN: UUID_B })).toEqual([UUID_B])
+  // A UUID under a SESSION-only name is a session ID, not a credential.
+  expect(pickSecrets({ CLAUDE_CODE_SESSION_OWNER: UUID_A, CLAUDE_CODE_CHILD_SESSION: UUID_B })).toEqual([])
   expect(redact(`/tmp/claude-502/proj/${UUID_A}/scratchpad/x.log`, pickSecrets(env))).toContain(UUID_A)
 })
 
