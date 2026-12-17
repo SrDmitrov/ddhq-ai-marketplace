@@ -7,6 +7,7 @@ Bitbucket needs a token in the environment: BITBUCKET_TOKEN, sent as a Bearer to
 token), or as Basic auth with BITBUCKET_USER (an Atlassian API token and its account email).
 """
 import base64
+import http.client
 import json
 import os
 import re
@@ -82,7 +83,7 @@ def _bitbucket(workspace, repo, number):
             data = json.load(response)
     except urllib.error.HTTPError as e:
         raise PrError("Bitbucket answered HTTP %d" % e.code)
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, http.client.HTTPException) as e:  # HTTPException: truncated body, dropped connection
         raise PrError("Bitbucket request failed: %s" % e)
     state = data.get("state")
     if state == "MERGED":
