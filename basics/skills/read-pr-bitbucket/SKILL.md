@@ -1,5 +1,5 @@
 ---
-name: bitbucket-pr
+name: read-pr-bitbucket
 description: Fetches Bitbucket pull requests (details, diff, comments, tasks, merged-PR history) through the Atlassian MCP. Use when the user shares a Bitbucket PR link (e.g. https://bitbucket.org/<workspace>/<repo>/pull-requests/<id>), mentions a PR by ID ("PR 169", "#169") in a Bitbucket-hosted project, or asks to list, search, read, review or summarize PRs, including merged ones.
 ---
 
