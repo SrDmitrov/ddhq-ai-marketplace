@@ -43,7 +43,6 @@ Defaults:
   - Desarrollo: bullets, 1-2 lines each.
 - Checklists: mark only the points that apply and were done, as the template says; leave the rest empty. Add the verification (unit tests, QA results) where the template asks for validation.
 - A screenshots field with no new views: "no aplica, sin vistas nuevas".
-- End with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 
 ## 6. Confirm
 
