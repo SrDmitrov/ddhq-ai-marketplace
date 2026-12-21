@@ -531,6 +531,7 @@ def test_kill_emulator_refuses_non_emulator_serial():
 @pytest.fixture
 def project(monkeypatch, tmp_path):
     (tmp_path / "gradlew").write_text("#!/bin/sh\n")
+    (tmp_path / "local.properties").write_text("sdk.dir=/sdk\n")
     monkeypatch.setattr(adbmm, "PROJECT_ROOT", tmp_path)
     return tmp_path
 
@@ -593,6 +594,86 @@ def test_build_install_failure_policy(monkeypatch, project, tmp_path):
     ok = asyncio.run(adbmm.build_install("debug", device="emulator-5554"))
     assert ok.startswith("Built and installed :app:installDebug on emulator-5554 in ")
     assert adbmm._build_failures == 0
+
+
+def _worktree(project, name="wt"):
+    """A fake git worktree of `project` with a gradlew (no local.properties, as in a fresh worktree)."""
+    worktree = project / ".claude" / "worktrees" / name
+    worktree.mkdir(parents=True)
+    (worktree / "gradlew").write_text("#!/bin/sh\n")
+    return worktree
+
+
+def _fake_build_runner(monkeypatch, worktrees, calls):
+    """Fake _run_process: `git worktree list --porcelain` lists `worktrees`, gradlew succeeds."""
+    async def fake_run_process(binary, args, timeout, *, cwd=None, env=None, log_path=None):
+        if binary == "git":
+            porcelain = "".join(f"worktree {w}\nHEAD abc\nbranch refs/heads/x\n\n" for w in worktrees)
+            return 0, porcelain.encode(), b""
+        calls.append((binary, args, cwd, env))
+        return 0, b"", b""
+
+    monkeypatch.setattr(adbmm, "_run_process", fake_run_process)
+
+
+@pytest.fixture
+def build_env(monkeypatch, tmp_path):
+    monkeypatch.setenv("JAVA_HOME", "/jdk")
+    monkeypatch.setattr(adbmm, "_build_failures", 0)
+    monkeypatch.setattr(adbmm.tempfile, "gettempdir", lambda: str(tmp_path))
+
+
+@pytest.mark.parametrize("relative", [True, False])
+def test_build_install_builds_listed_worktree(monkeypatch, project, build_env, relative):
+    worktree = _worktree(project)
+    monkeypatch.setenv("ANDROID_HOME", "/sdk")
+    calls = []
+    _fake_build_runner(monkeypatch, [project, worktree], calls)
+    project_dir = ".claude/worktrees/wt" if relative else str(worktree)
+    result = asyncio.run(adbmm.build_install("debug", device="emulator-5554", project_dir=project_dir))
+    assert result.startswith(f"Built and installed :app:installDebug from {worktree} on emulator-5554")
+    binary, args, cwd, env = calls[0]
+    assert binary == str(worktree / "gradlew") and cwd == worktree and env["ANDROID_HOME"] == "/sdk"
+
+
+def test_build_install_project_dir_root_needs_no_git(monkeypatch, project, build_env):
+    calls = []
+    _fake_build_runner(monkeypatch, [], calls)
+    result = asyncio.run(adbmm.build_install("debug", device="emulator-5554", project_dir=str(project)))
+    assert result.startswith("Built and installed :app:installDebug on emulator-5554")
+    assert calls[0][2] == project
+
+
+@pytest.mark.parametrize("project_dir", ["/elsewhere", "..", ".claude/worktrees/unlisted"])
+def test_build_install_refuses_unlisted_project_dir(monkeypatch, project, build_env, project_dir):
+    listed = _worktree(project)
+    _worktree(project, "unlisted")
+    calls = []
+    _fake_build_runner(monkeypatch, [project, listed], calls)
+    result = asyncio.run(adbmm.build_install("debug", device="emulator-5554", project_dir=project_dir))
+    assert result.startswith("Error: Refused: project_dir") and "git worktree list" in result
+    assert calls == []
+
+
+def test_build_install_sdk_fallback_without_local_properties(monkeypatch, project, build_env, tmp_path):
+    worktree = _worktree(project)
+    sdk = tmp_path / "default-sdk"
+    sdk.mkdir()
+    monkeypatch.delenv("ANDROID_HOME", raising=False)
+    monkeypatch.delenv("ANDROID_SDK_ROOT", raising=False)
+    monkeypatch.setattr(adbmm, "_default_sdk_root", lambda: str(sdk))
+    calls = []
+    _fake_build_runner(monkeypatch, [project, worktree], calls)
+    asyncio.run(adbmm.build_install("debug", device="emulator-5554", project_dir=str(worktree)))
+    assert calls[0][3]["ANDROID_HOME"] == str(sdk)
+
+    calls.clear()
+    asyncio.run(adbmm.build_install("debug", device="emulator-5554"))
+    assert "ANDROID_HOME" not in calls[0][3]  # the root has local.properties
+
+    monkeypatch.setattr(adbmm, "_default_sdk_root", lambda: str(tmp_path / "missing"))
+    result = asyncio.run(adbmm.build_install("debug", device="emulator-5554", project_dir=str(worktree)))
+    assert result.startswith("Error: SDK location unknown") and "local.properties" in result
 
 
 def test_uninstall_app_rejects_invalid_package():
@@ -1288,3 +1369,109 @@ def test_start_emulator_reuse_sets_no_target(monkeypatch):
 
 def test_use_device_is_gone():
     assert not hasattr(adbmm, "use_device") and not hasattr(adbmm, "_session_device")
+
+
+# --------------------------------------------------------------------------
+# TalkBack
+# --------------------------------------------------------------------------
+
+OTHER_A11Y = "com.example/.OtherService"
+
+
+@pytest.mark.parametrize("current, expected", [
+    ("null", adbmm.TALKBACK_SERVICE),
+    ("", adbmm.TALKBACK_SERVICE),
+    (OTHER_A11Y, f"{OTHER_A11Y}:{adbmm.TALKBACK_SERVICE}"),
+    (f"{OTHER_A11Y}:{adbmm.TALKBACK_SERVICE}", f"{OTHER_A11Y}:{adbmm.TALKBACK_SERVICE}"),
+])
+def test_talkback_on_appends_once_and_keeps_other_services(current, expected):
+    assert adbmm._with_talkback(current) == expected
+
+
+def test_talkback_off_keeps_other_services_enabled():
+    assert adbmm._talkback_off_commands(f"{OTHER_A11Y}:{adbmm.TALKBACK_SERVICE}") == [
+        f"settings put secure enabled_accessibility_services {OTHER_A11Y}"
+    ]
+
+
+def test_talkback_off_alone_disables_accessibility():
+    commands = adbmm._talkback_off_commands(adbmm.TALKBACK_SERVICE)
+    assert commands[-1] == "settings put secure accessibility_enabled 0"
+
+
+def test_touch_events_scale_to_console_range_and_lift_the_finger():
+    events = adbmm._touch_events([(540, 1200)], 1080, 2400)
+    assert events[0] == "3:47:0"
+    assert "3:53:16383" in events and "3:54:16383" in events
+    # Pressure must be set on touch-down: a cold-booted slot keeps 0 and the touch is ignored.
+    assert events.index("3:58:100") < events.index("0:0:0")
+    assert events[-3:] == ["3:58:0", "3:57:-1", "0:0:0"]
+    assert "EV_SYN" not in " ".join(events)  # the console lacks this alias
+
+
+def test_touch_events_use_a_fresh_tracking_id_per_stroke():
+    first = adbmm._touch_events([(1, 1)], 100, 100)[1]
+    second = adbmm._touch_events([(1, 1)], 100, 100)[1]
+    assert first != second
+
+
+def test_talkback_schema_lists_actions():
+    schema = adbmm.mcp._tool_manager.get_tool("talkback").parameters["properties"]["action"]
+    assert schema["enum"] == list(adbmm.TalkBackAction.__args__)
+
+
+TALKBACK_LOG = """\
+12-10 10:00:00.000 V/talkback( 123): TalkBackFeedbackProvider: TYPE_VIEW_ACCESSIBILITY_FOCUSED: ttsOutput= Old item
+12-10 10:00:01.000 V/talkback( 123): Mappers: interpretation=AccessibilityFocused{ focusActionInfo=x sourceAction=TOUCH_EXPLORATION} eventSourceNode=n; boundsInScreen: Rect(0, 1412 - 1080, 1604); viewIdResName: null; className: android.widget.LinearLayout;
+12-10 10:00:01.050 V/talkback( 123): TalkBackFeedbackProvider: TYPE_VIEW_ACCESSIBILITY_FOCUSED:  ttsOutput={Sound and vibration, In list}
+"""
+
+
+def test_talkback_state_reports_last_speech_and_focused_node():
+    state = adbmm._talkback_state(TALKBACK_LOG)
+    assert state.splitlines() == [
+        "Spoken: Sound and vibration, In list",
+        "Focused: bounds=0, 1412 - 1080, 1604 class=android.widget.LinearLayout",
+    ]
+
+
+def test_talkback_state_without_verbose_log_explains_the_setup():
+    assert "Verbose" in adbmm._talkback_state("")
+
+
+def _fake_device(monkeypatch, services):
+    calls = []
+
+    async def fake_resolve(device):
+        return "emulator-5554"
+
+    async def fake_shell(serial, args, timeout=adbmm.DEFAULT_TIMEOUT):
+        calls.append(" ".join(args))
+        if args[:2] == ["settings", "get"]:
+            return 0, services.encode(), b""
+        return 0, b"", b""
+
+    monkeypatch.setattr(adbmm, "_resolve_device", fake_resolve)
+    monkeypatch.setattr(adbmm, "_adb_shell", fake_shell)
+    monkeypatch.setattr(adbmm, "_talkback_on", set())
+    return calls
+
+
+def test_talkback_gesture_refuses_when_talkback_is_off(monkeypatch):
+    _fake_device(monkeypatch, "null")
+    assert "TalkBack is off" in asyncio.run(adbmm.talkback(action="next"))
+
+
+def test_tap_notes_the_bypass_only_while_talkback_is_on(monkeypatch):
+    _fake_device(monkeypatch, "null")
+    assert "bypasses" not in asyncio.run(adbmm.tap(x=1, y=2))
+    adbmm._talkback_on.add("emulator-5554")
+    assert "bypasses" in asyncio.run(adbmm.tap(x=1, y=2))
+
+
+def test_talkback_off_turns_it_off_on_the_device(monkeypatch):
+    calls = _fake_device(monkeypatch, adbmm.TALKBACK_SERVICE)
+    adbmm._talkback_on.add("emulator-5554")
+    assert asyncio.run(adbmm.talkback(action="off")) == "TalkBack off."
+    assert "settings put secure accessibility_enabled 0" in calls
+    assert not adbmm._talkback_on

@@ -17,6 +17,11 @@ of its .claude/settings.json (set by the install-rules skill):
   local        commit, checkout and branch allowed; push blocked
   1            commit, push, checkout and branch allowed
 
+With DDHQ_ALLOW_GIT set to local or 1, `git pull --ff-only` is also allowed
+(remote and branch names, -q/-v and --no-rebase may follow; no git global
+options). It can only fast-forward, so it never writes a merge commit or
+rewrites history. Any other pull stays blocked.
+
 Exception: `git checkout` is allowed inside a linked worktree (not the main
 one), detected via the hook's cwd: a linked worktree's git dir
 (.git/worktrees/<name>) differs from the common git dir. The exception is off
@@ -74,6 +79,10 @@ READONLY_TAILS = {
         rf"({_S}({_CLEAN}|{_CLEAN_DRY}))*({_S}--)?({_S}{_POS})*"
     ),
 }
+
+# Fast-forward-only pull: --ff-only required, nothing that could merge or rebase.
+_PULL_OPT = r"-q|--quiet|-v|--verbose|--no-rebase|--ff-only"
+FF_ONLY_PULL = rf"({_S}({_PULL_OPT}|{_POS}))*{_S}--ff-only({_S}({_PULL_OPT}|{_POS}))*"
 
 # Commands that run another command given as their arguments.
 WRAPPERS = {"sudo", "env", "command", "exec", "nohup", "time", "nice", "xargs", "builtin", "timeout"}
@@ -156,14 +165,23 @@ def _is_separator(tok):
 
 def segments(tokens):
     """Split tokens into simple commands, dropping redirections and targets."""
+    for _, seg in chained_segments(tokens):
+        yield seg
+
+
+def chained_segments(tokens):
+    """Like segments, but yield (separator, seg): the separator tokens that precede seg, joined ("" for the first)."""
     seg = []
+    sep = ""
     i = 0
     while i < len(tokens):
         tok = tokens[i]
         nxt = tokens[i + 1] if i + 1 < len(tokens) else ""
         if _is_separator(tok):
             if seg:
-                yield seg
+                yield sep, seg
+                sep = ""
+            sep += tok
             seg = []
         elif _is_punct(tok):  # redirection operator: skip it and its target
             i += 1
@@ -173,11 +191,12 @@ def segments(tokens):
             seg.append(tok)
         i += 1
     if seg:
-        yield seg
+        yield sep, seg
 
 
 def git_invocation(seg):
-    """Return (global_opts, subcmd, args) if the segment runs git, else None."""
+    """Return (global_opts, subcmd, args) if the segment runs git, else None. global_opts keeps option values
+    (`-C <dir>` gives ["-C", "<dir>"])."""
     i = 0
     while i < len(seg) and _ASSIGNMENT.match(seg[i]):
         i += 1
@@ -193,9 +212,11 @@ def git_invocation(seg):
     i += 1
     global_opts = []
     while i < len(seg) and seg[i].startswith("-"):
-        global_opts.append(seg[i])
         if seg[i] in GIT_OPTS_WITH_VALUE:
+            global_opts.extend(seg[i:i + 2])
             i += 1
+        else:
+            global_opts.append(seg[i])
         i += 1
     if i >= len(seg):
         return global_opts, None, []
@@ -245,8 +266,12 @@ def check(command, cwd="", allow="0"):
             return "branch-delete", text
         if subcmd not in dangerous:
             continue
+        tail = "".join(" " + a for a in args)
         tail_re = READONLY_TAILS.get(subcmd)
-        if tail_re is not None and re.fullmatch(tail_re, "".join(" " + a for a in args)):
+        if tail_re is not None and re.fullmatch(tail_re, tail):
+            continue
+        if (subcmd == "pull" and allow in ("local", "1") and not global_opts
+                and re.fullmatch(FF_ONLY_PULL, tail)):
             continue
         if (subcmd == "checkout" and not global_opts and cwd
                 and not _CHDIR.search(command) and in_linked_worktree(cwd)):

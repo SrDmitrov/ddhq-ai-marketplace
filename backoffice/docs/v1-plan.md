@@ -60,7 +60,7 @@ Document events (row part by script, documents by the BM):
 | `implemented` | none | `solution_report.md` / `implementation_report.md` |
 | `amend` | none | corrections or late facts in named existing documents (new: replaces the ad-hoc exceptions seen in real use) |
 
-`_finished/` rule: `deployed` with `last_update` over 48h and git evidence of the merge into both integration and release branches; `closed` with `last_update` over 48h (no git check). A SessionStart hook runs a silent sync for `last_update` and moves only.
+`_finished/` rule: `deployed` with `last_update` over 48h and git evidence of the merge into both integration and release branches. `_closed/` rule: `closed` with `closure.md` in the entry folder and `last_update` over 48h (no git check); a `closed` entry still in `_finished/` moves to `_closed/`. A SessionStart hook runs a silent sync for `last_update` and moves only.
 
 ## Layout
 

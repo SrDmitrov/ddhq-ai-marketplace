@@ -328,7 +328,7 @@ a.card { color: inherit; text-decoration: none; }
 .modal-title .jira { font-size: 12px; font-weight: 600; color: var(--accent); }
 .modal-title h2 { font-size: 18px; word-break: break-word; }
 .modal .pill.status { background: var(--text); color: var(--bg); font-size: 12px; padding: 3px 12px; text-transform: uppercase; }
-.modal .close {
+.modal .close, .modal .icon {
   font: inherit;
   font-size: 26px;
   line-height: 1;
@@ -340,7 +340,11 @@ a.card { color: inherit; text-decoration: none; }
   color: var(--muted);
   cursor: pointer;
 }
-.modal .close:hover { background: var(--surface); color: var(--text); }
+.modal .close:hover, .modal .icon:hover { background: var(--surface); color: var(--text); }
+.modal .icon { display: grid; place-items: center; padding: 0; }
+.modal .icon[hidden] { display: none; }
+.modal .icon .done, .modal .icon.done .copy { display: none; }
+.modal .icon.done .done { display: block; }
 .modal-body { overflow-y: auto; padding: 16px 24px 24px; }
 .modal .empty { color: var(--muted); }
 .files { display: flex; flex-direction: column; gap: 8px; }

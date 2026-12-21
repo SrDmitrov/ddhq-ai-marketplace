@@ -8,6 +8,7 @@
   let stamp = "";
   let entryKey = "";
   let files = [];
+  let shownText = null; // raw text of the file shown in the modal, for Copy
 
   function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -170,6 +171,10 @@
       return;
     }
     const url = fileUrl(kind, folder, file);
+    const download = $("download");
+    download.href = url;
+    download.download = file.split("/").pop();
+    download.hidden = false;
     const view = el("article", "doc");
     if (info.type === "image") {
       const img = el("img");
@@ -183,6 +188,8 @@
       view.append(a);
     } else {
       const text = await (await api(url)).text();
+      shownText = text;
+      $("copy").hidden = false;
       if (info.type === "md") view.innerHTML = renderMarkdown(text, resolver(kind, title, folder, file));
       else view.append(el("pre", "", text));
     }
@@ -221,6 +228,8 @@
     $("m-title").textContent = title;
     $("m-status").textContent = row ? row.status : "not in backlog";
     $("back").hidden = !file;
+    $("download").hidden = $("copy").hidden = true;
+    shownText = null;
     if (!modal.open) modal.showModal();
     const folder = row ? row.folder : "";
     if (!folder) {
@@ -278,6 +287,17 @@
     const close = () => go(route().kind);
     $("close").addEventListener("click", close);
     $("back").addEventListener("click", () => { const r = route(); go(r.kind, r.title); });
+    $("copy").addEventListener("click", async () => {
+      const btn = $("copy");
+      try {
+        await navigator.clipboard.writeText(shownText);
+        btn.title = "Copied";
+        btn.classList.add("done");
+      } catch {
+        btn.title = "Copy failed";
+      }
+      setTimeout(() => { btn.title = "Copy"; btn.classList.remove("done"); }, 1500);
+    });
     $("modal").addEventListener("cancel", e => { e.preventDefault(); close(); });
     $("modal").addEventListener("click", e => { if (e.target === $("modal")) close(); });
     window.addEventListener("hashchange", () => {

@@ -22,6 +22,7 @@ This repository is a Claude Code plugin marketplace (`ddhq-mkpl`, see `.claude-p
   - `chore/<short-desc>`: repo-wide work (docs, CLAUDE.md, marketplace).
 
   One feature or bugfix per branch.
+- **Hard rule:** run `git fetch` and `git pull --ff-only` before every commit and before creating a branch. A `basics` hook (`require_git_sync.py`) blocks a commit or a new branch when the last fetch is older than 15 minutes or the branch is behind its remote. A branch with no remote counterpart yet only needs the fetch.
 
 ## Finishing a change
 
@@ -40,6 +41,7 @@ When a change or update to a plugin is finished:
    - Then realign the local branch with the remote: `git fetch origin && git reset --keep origin/<branch>`. The contents are identical; only the commit SHAs change.
    - The MCP cannot rewrite a pushed commit. A local amend of a pushed commit reaches GitHub as a new commit at the next push.
 4. **Open the PR** after the first push, with `create_pull_request` (base `develop`). The user reviews and merges it on GitHub. Never merge it yourself.
+5. **Return to `develop`** right after creating the PR: `git switch develop && git fetch origin && git pull --ff-only origin develop`. This rule is the explicit instruction to run that `git pull`.
 
 ### Local git vs GitHub MCP
 

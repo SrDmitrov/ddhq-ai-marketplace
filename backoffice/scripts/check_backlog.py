@@ -7,7 +7,7 @@ import re
 from datetime import datetime
 
 import backlog
-from config import CLOSURE, FINISHED
+from config import ARCHIVES, CLOSURE
 
 REASON = re.compile(r"^\*\*Motivo:\*\*\s*`([a-z-]+)`", re.M)
 
@@ -83,7 +83,7 @@ def _check_folders(project, kind, row, where):
         return errors
     folders = backlog.find_folders(project.root(kind), title)
     if not folders:
-        return ["%s: no folder `*_%s` in %s or %s/" % (where, title, project.root(kind), FINISHED)]
+        return ["%s: no folder `*_%s` in %s or %s" % (where, title, project.root(kind), "/, ".join(ARCHIVES) + "/")]
     if len(folders) > 1:
         errors.append("%s: more than one folder for %s: %s"
                       % (where, title, ", ".join(os.path.relpath(f, project.root(kind)) for f in folders)))
@@ -126,11 +126,11 @@ def check(project, kind, rows=None, entry=None):
         return errors
     titles = {r.get(title_col, "") for r in rows}
     root = project.root(kind)
-    for base in (root, os.path.join(root, FINISHED)):
+    for base in backlog.bases(root):
         if not os.path.isdir(base):
             continue
         for name in sorted(os.listdir(base)):
-            if name.startswith(".") or name == FINISHED or not os.path.isdir(os.path.join(base, name)):
+            if name.startswith(".") or name in ARCHIVES or not os.path.isdir(os.path.join(base, name)):
                 continue
             if backlog.title_of(project, name) not in titles:
                 errors.append("folder %s has no row in backlog.csv" % os.path.relpath(os.path.join(base, name), root))
