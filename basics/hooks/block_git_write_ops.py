@@ -165,14 +165,23 @@ def _is_separator(tok):
 
 def segments(tokens):
     """Split tokens into simple commands, dropping redirections and targets."""
+    for _, seg in chained_segments(tokens):
+        yield seg
+
+
+def chained_segments(tokens):
+    """Like segments, but yield (separator, seg): the separator tokens that precede seg, joined ("" for the first)."""
     seg = []
+    sep = ""
     i = 0
     while i < len(tokens):
         tok = tokens[i]
         nxt = tokens[i + 1] if i + 1 < len(tokens) else ""
         if _is_separator(tok):
             if seg:
-                yield seg
+                yield sep, seg
+                sep = ""
+            sep += tok
             seg = []
         elif _is_punct(tok):  # redirection operator: skip it and its target
             i += 1
@@ -182,7 +191,7 @@ def segments(tokens):
             seg.append(tok)
         i += 1
     if seg:
-        yield seg
+        yield sep, seg
 
 
 def git_invocation(seg):

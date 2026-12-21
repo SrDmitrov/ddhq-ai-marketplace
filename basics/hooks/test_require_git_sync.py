@@ -103,6 +103,24 @@ class TestRepo(unittest.TestCase):
         self.fetch_head_age(16 * 60)
         self.assertIsNone(check("git fetch && git pull --ff-only && git commit -m x", cwd=self.repo))
         self.assertIsNotNone(check("git commit -m x && git fetch", cwd=self.repo))
+        self.assertIsNone(check("git fetch &&\ngit commit -m x", cwd=self.repo))
+
+    def test_sync_counts_only_when_chained_by_and(self):
+        self.fetch_head_age(16 * 60)
+        for sep in ("; ", " || ", " | ", " & ", "\n"):
+            self.assertIn("no `git fetch`", check("git fetch%sgit commit -m x" % sep, cwd=self.repo)[0], sep)
+        self.assertIsNotNone(check("git fetch && git status; git commit -m x", cwd=self.repo))
+
+    def test_fetch_in_same_command_still_checks_behind(self):
+        run("commit", "-q", "--allow-empty", "-m", "two", cwd=self.seed)
+        run("push", "-q", "origin", "HEAD:main", cwd=self.seed)
+        run("fetch", "-q", cwd=self.repo)
+        self.assertIn("behind", check("git fetch && git commit -m x", cwd=self.repo)[0])
+        self.assertIsNone(check("git fetch && git pull --ff-only && git commit -m x", cwd=self.repo))
+        # A pull syncs the current branch only, not another start point.
+        run("branch", "-q", "other", cwd=self.repo)
+        run("branch", "-q", "--set-upstream-to=origin/main", "other", cwd=self.repo)
+        self.assertIn("behind", check("git pull && git branch feature other", cwd=self.repo)[0])
 
     def test_sync_of_another_repo_does_not_count(self):
         self.fetch_head_age(16 * 60)

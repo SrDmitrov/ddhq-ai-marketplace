@@ -18,9 +18,13 @@ Before one of them runs:
      local branch, else the current branch. The remote counterpart is the
      upstream, or origin/<same name>.
 
-A `git fetch` or `git pull` earlier in the same command, in the same repository,
-counts as done, so `git fetch && git pull --ff-only && git commit ...` passes
-but `git -C ../other fetch && git commit ...` does not.
+A `git fetch` or `git pull` earlier in the same command, in the same repository
+and chained to it by `&&` only (so it ran and succeeded), counts as done: a
+fetch satisfies check 1, a pull satisfies both for the current branch.
+`git fetch && git pull --ff-only && git commit ...` passes; `git fetch && git
+commit ...` still runs check 2 (on the refs as they are before the fetch, so a
+branch behind now stays behind); `git fetch; git commit ...` and
+`git -C ../other fetch && git commit ...` count no sync.
 
 The hook fails open: no git, no repo, no `origin` remote, a detached HEAD or a
 start point it cannot resolve are not reasons to block. It checks the
@@ -37,7 +41,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from block_git_write_ops import git_invocation, segments, strip_heredocs, tokenize  # noqa: E402
+from block_git_write_ops import chained_segments, git_invocation, strip_heredocs, tokenize  # noqa: E402
 
 FETCH_MAX_AGE = 15 * 60
 SYNC_HINT = "Run `git fetch` and `git pull --ff-only` first."
@@ -96,19 +100,20 @@ def remote_of(repo, branch):
     return None
 
 
-def problem(repo, branch, synced):
-    """Reason to block, or None."""
+def problem(repo, branch, fetched=False, pulled=False):
+    """Reason to block, or None. fetched/pulled: the command fetches this repository / pulls this branch first."""
     if git(repo, "rev-parse", "--is-inside-work-tree") != "true" or not git(repo, "remote", "get-url", "origin"):
         return None
-    if synced:
+    if pulled:
         return None
-    fetch_head = git(repo, "rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD")
-    try:
-        age = time.time() - os.path.getmtime(fetch_head)
-    except (TypeError, OSError):
-        age = None
-    if age is None or age > FETCH_MAX_AGE:
-        return "no `git fetch` in the last %d minutes" % (FETCH_MAX_AGE // 60)
+    if not fetched:
+        fetch_head = git(repo, "rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD")
+        try:
+            age = time.time() - os.path.getmtime(fetch_head)
+        except (TypeError, OSError):
+            age = None
+        if age is None or age > FETCH_MAX_AGE:
+            return "no `git fetch` in the last %d minutes" % (FETCH_MAX_AGE // 60)
     if not branch or not git(repo, "rev-parse", "--verify", "--quiet", "refs/heads/" + branch):
         return None
     remote = remote_of(repo, branch)
@@ -120,14 +125,18 @@ def problem(repo, branch, synced):
 
 def check(command, cwd=""):
     """Return (reason, segment) for the first commit or branch creation that is not synced."""
-    synced = set()  # repositories fetched or pulled earlier in the command
-    for seg in segments(tokenize(strip_heredocs(command))):
+    synced = {}  # repository -> "fetch" or "pull" run earlier in the command, chained by && up to here
+    for sep, seg in chained_segments(tokenize(strip_heredocs(command))):
+        if sep.replace("\n", "") != "&&":  # `;`, `||`, `|`, `&`, a new line: what ran before may have failed
+            synced.clear()
         inv = git_invocation(seg)
         if not inv or not inv[1]:
             continue
         global_opts, subcmd, args = inv
         if subcmd in ("fetch", "pull"):
-            synced.add(repo_key(target(cwd, global_opts)))
+            key = repo_key(target(cwd, global_opts))
+            if synced.get(key) != "pull":
+                synced[key] = subcmd
             continue
         if subcmd == "commit":
             start = None
@@ -136,8 +145,10 @@ def check(command, cwd=""):
             if not is_create:
                 continue
         repo = target(cwd, global_opts)
-        branch = start if start else git(repo, "symbolic-ref", "--short", "-q", "HEAD")
-        reason = problem(repo, branch, repo_key(repo) in synced)
+        head = git(repo, "symbolic-ref", "--short", "-q", "HEAD")
+        branch = start if start else head
+        sync = synced.get(repo_key(repo))
+        reason = problem(repo, branch, fetched=bool(sync), pulled=sync == "pull" and branch == head)
         if reason:
             return reason, " ".join(seg)
     return None
