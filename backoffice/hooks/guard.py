@@ -8,7 +8,7 @@
   the main session) are allowed here, so projects need no Bash permission rule for them. `queue requeue|drop` is the
   user's override of stuck BM work: always asked, so only the user can approve it, never an agent or another session.
 - Main-session skills (MAIN_SKILLS): denied to every subagent. Their output files (MAIN_FILES, directly in an entry
-  folder) are free for the main session.
+  folder) are free for the main session, asked for other agents, denied to backoffice-manager agents.
 """
 import os
 import re
@@ -97,6 +97,8 @@ def bm_rules(event, kind, project):
     name = os.path.basename(path)
     if name in (CHECKPOINT, CLOSURE) or "/." in path:
         return pre_tool("deny", "%s is written by bm.py, not by agents." % name)
+    if name in MAIN_FILES:
+        return pre_tool("deny", "%s is written by a main-session skill, not by agents." % name)
     if any(_inside(path, f) for f in folders):
         return None
     return pre_tool("deny", "This agent may write only inside %s. An entry renamed while you work moves its "
@@ -145,7 +147,8 @@ def main_rules(event, project):
         parts = rel.split(os.sep)
         if parts[0] in ARCHIVES:  # _finished/<entry>/... and _closed/<entry>/... are entry folders too
             parts = parts[1:]
-        if parts[1:2] == ["qa"] or (len(parts) == 2 and parts[1] in MAIN_FILES):
+        main_file = len(parts) == 2 and parts[1] in MAIN_FILES and not event.get("agent_type")
+        if parts[1:2] == ["qa"] or main_file:
             return None
         if os.sep in rel:
             return pre_tool("ask", "Entry documents are written by the backoffice manager. Approve only if the "

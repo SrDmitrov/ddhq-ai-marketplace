@@ -51,7 +51,7 @@ Before an entry's plan is approved, the session asks which QA the user wants (`f
 
 ## Jira tickets
 
-The `jira-ticket` skill drafts the Jira description of an entry, or of every entry without a tracker reference, into `<entry>/jira-ticket.md` from its template. It checks Jira for an existing ticket first and verifies every cause line in the code. It never creates or edits Jira issues. It runs in the main session only: the guard denies it to every subagent, and lets the main session write `jira-ticket.md` without asking.
+The `jira-ticket` skill drafts the Jira description of an entry, or of every entry without a tracker reference, into `<entry>/jira-ticket.md` from its template. It checks Jira for an existing ticket first and verifies every cause line in the code. It never creates or edits Jira issues. It runs in the main session only: the guard denies it to every subagent, and lets the main session write `jira-ticket.md` without asking (other agents are asked, backoffice managers denied).
 
 ## Setup in a project
 
