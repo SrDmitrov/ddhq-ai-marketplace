@@ -20,7 +20,10 @@ Before one of them runs:
 
 A `git fetch` or `git pull` earlier in the same command, in the same repository
 and chained to it by `&&` only (so it ran and succeeded), counts as done: a
-fetch satisfies check 1, a pull satisfies both for the current branch.
+fetch satisfies check 1, a pull satisfies both for the branch it ran on.
+A `git switch` or `git checkout` earlier in the command moves the branch the
+later checks see, so `git pull && git switch other && git commit ...` checks
+`other`.
 `git fetch && git pull --ff-only && git commit ...` passes; `git fetch && git
 commit ...` still runs check 2 (on the refs as they are before the fetch, so a
 branch behind now stays behind); `git fetch; git commit ...` and
@@ -79,6 +82,28 @@ def creates_branch(subcmd, args):
     return False, None
 
 
+def switched_to(repo, subcmd, args):
+    """(True, branch) when the invocation moves HEAD to a branch, (True, None) when it detaches HEAD,
+    (False, None) when it does not move HEAD (or may only restore files)."""
+    if subcmd not in ("switch", "checkout"):
+        return False, None
+    if subcmd == "checkout" and "--" in args:  # `git checkout [<tree>] -- <paths>` restores files
+        return False, None
+    if any(a in ("--detach", "-d") for a in args):
+        return True, None
+    if "-" in args:  # the previous branch
+        return True, git(repo, "rev-parse", "--abbrev-ref", "@{-1}")
+    pos = [a for a in args if not a.startswith("-")]
+    if not pos:
+        return False, None
+    if subcmd == "switch" or any(a in ("-b", "-B") for a in args):
+        return True, pos[0]
+    # `git checkout <name>` switches only when <name> is a local branch; else it may restore a file.
+    if git(repo, "rev-parse", "--verify", "--quiet", "refs/heads/" + pos[0]):
+        return True, pos[0]
+    return False, None
+
+
 def target(cwd, global_opts):
     """Git arguments that select the invocation's repository: its global options (-C, --git-dir,
     --work-tree...) applied from cwd, so git resolves them exactly as the real command would."""
@@ -125,7 +150,8 @@ def problem(repo, branch, fetched=False, pulled=False):
 
 def check(command, cwd=""):
     """Return (reason, segment) for the first commit or branch creation that is not synced."""
-    synced = {}  # repository -> "fetch" or "pull" run earlier in the command, chained by && up to here
+    synced = {}  # repository -> branches pulled earlier in the command (empty: fetched only), chained by && up to here
+    heads = {}  # repository -> branch an earlier switch or checkout in the command moved HEAD to (None: detached)
     for sep, seg in chained_segments(tokenize(strip_heredocs(command))):
         if sep.replace("\n", "") != "&&":  # `;`, `||`, `|`, `&`, a new line: what ran before may have failed
             synced.clear()
@@ -133,24 +159,28 @@ def check(command, cwd=""):
         if not inv or not inv[1]:
             continue
         global_opts, subcmd, args = inv
-        if subcmd in ("fetch", "pull"):
-            key = repo_key(target(cwd, global_opts))
-            if synced.get(key) != "pull":
-                synced[key] = subcmd
-            continue
-        if subcmd == "commit":
-            start = None
-        else:
-            is_create, start = creates_branch(subcmd, args)
-            if not is_create:
-                continue
         repo = target(cwd, global_opts)
-        head = git(repo, "symbolic-ref", "--short", "-q", "HEAD")
-        branch = start if start else head
-        sync = synced.get(repo_key(repo))
-        reason = problem(repo, branch, fetched=bool(sync), pulled=sync == "pull" and branch == head)
-        if reason:
-            return reason, " ".join(seg)
+        key = repo_key(repo)
+
+        def head():
+            return heads[key] if key in heads else git(repo, "symbolic-ref", "--short", "-q", "HEAD")
+
+        if subcmd == "fetch":
+            synced.setdefault(key, set())
+            continue
+        if subcmd == "pull":
+            synced.setdefault(key, set()).add(head())
+            continue
+        checked, start = (True, None) if subcmd == "commit" else creates_branch(subcmd, args)
+        if checked:
+            branch = start or head()
+            pulled = synced.get(key)
+            reason = problem(repo, branch, fetched=pulled is not None, pulled=bool(pulled) and branch in pulled)
+            if reason:
+                return reason, " ".join(seg)
+        moved, name = switched_to(repo, subcmd, args)
+        if moved:
+            heads[key] = name
     return None
 
 

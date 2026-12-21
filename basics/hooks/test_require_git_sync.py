@@ -122,6 +122,21 @@ class TestRepo(unittest.TestCase):
         run("branch", "-q", "--set-upstream-to=origin/main", "other", cwd=self.repo)
         self.assertIn("behind", check("git pull && git branch feature other", cwd=self.repo)[0])
 
+    def test_switch_in_same_command_moves_checked_branch(self):
+        run("commit", "-q", "--allow-empty", "-m", "two", cwd=self.seed)
+        run("push", "-q", "origin", "HEAD:main", cwd=self.seed)
+        run("fetch", "-q", cwd=self.repo)
+        run("branch", "-q", "other", cwd=self.repo)
+        run("branch", "-q", "--set-upstream-to=origin/main", "other", cwd=self.repo)
+        run("pull", "-q", "--ff-only", cwd=self.repo)  # main up to date, other 1 behind
+        for switch in ("git switch other", "git checkout other"):
+            with self.subTest(switch=switch):
+                self.assertIn("other is 1", check("git fetch && %s && git commit -m x" % switch, cwd=self.repo)[0])
+                self.assertIn("other is 1", check("git pull && %s && git commit -m x" % switch, cwd=self.repo)[0])
+                self.assertIsNone(check("%s && git pull && git commit -m x" % switch, cwd=self.repo))
+        self.assertIsNone(check("git checkout other -- f && git commit -m x", cwd=self.repo))
+        self.assertIsNone(check("git switch other && git switch main && git commit -m x", cwd=self.repo))
+
     def test_sync_of_another_repo_does_not_count(self):
         self.fetch_head_age(16 * 60)
         self.assertIsNotNone(check("git -C %s fetch && git commit -m x" % self.seed, cwd=self.repo))
