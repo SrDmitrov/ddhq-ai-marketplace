@@ -88,11 +88,15 @@ def _bitbucket(workspace, repo, number):
             break
         except urllib.error.HTTPError as e:
             raise PrError("Bitbucket answered HTTP %d" % e.code)
-        except http.client.HTTPException as e:  # truncated body, dropped connection: often transient, so retried
+        except (http.client.HTTPException, ValueError, ConnectionError, urllib.error.URLError) as e:
+            # Truncated body (bad JSON included), dropped or reset connection: often transient, so retried.
+            transient = not isinstance(e, urllib.error.URLError) or isinstance(e.reason, ConnectionError)
+            if not transient:
+                raise PrError("Bitbucket request failed: %s" % e)
             if attempt == ATTEMPTS:
                 raise PrError("Bitbucket request failed after %d attempts: %s" % (ATTEMPTS, e))
             time.sleep(RETRY_DELAY)
-        except (OSError, ValueError) as e:
+        except OSError as e:
             raise PrError("Bitbucket request failed: %s" % e)
     state = data.get("state")
     if state == "MERGED":
