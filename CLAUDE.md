@@ -45,7 +45,7 @@ When a change or update to a plugin is finished:
 
 ### Git and the sandbox
 
-The sandbox write-protects plugin files, so git commands that rewrite them fail with `Operation not permitted`. `sandbox.excludedCommands` in `.claude/settings.local.json` lets these run outside it: `git switch *`, `git reset --keep *`, `git pull --ff-only *`, `git restore *`. For the exclusion to match:
+The sandbox write-protects plugin files, so git commands that rewrite them fail. Local settings allow them to run outside it: `git switch *`, `git reset --keep *`, `git pull --ff-only *`, `git restore *`. For the exclusion to match:
 
 - Run each one alone in its own Bash call, from the repo root, never chained with `&&` or `;`.
 - End it with `2>&1`. Otherwise the caveman hook, when installed, rewrites the command and the exclusion no longer matches.
