@@ -38,10 +38,17 @@ When a change or update to a plugin is finished:
 3. **Ask for confirmation before every push.** Push through the GitHub MCP, never `git push`:
    - New branch: `create_branch` from `develop` first.
    - Send every file that differs from the remote branch (`git diff --name-status origin/<branch>`) with `push_files`, as one commit with the local commit message. Deleted files go through `delete_file`.
-   - Then realign the local branch with the remote: `git fetch origin && git reset --keep origin/<branch>`. The contents are identical; only the commit SHAs change.
+   - Then realign the local branch with the remote: `git fetch origin`, then `git reset --keep origin/<branch> 2>&1` (see "Git and the sandbox"). The contents are identical; only the commit SHAs change.
    - The MCP cannot rewrite a pushed commit. A local amend of a pushed commit reaches GitHub as a new commit at the next push.
 4. **Open the PR** after the first push, with `create_pull_request` (base `develop`). The user reviews and merges it on GitHub. Never merge it yourself.
-5. **Return to `develop`** right after creating the PR: `git switch develop && git fetch origin && git pull --ff-only origin develop`. This rule is the explicit instruction to run that `git pull`.
+5. **Return to `develop`** right after creating the PR: `git switch develop 2>&1`, then `git pull --ff-only origin develop 2>&1` (see "Git and the sandbox"). This rule is the explicit instruction to run that `git pull`.
+
+### Git and the sandbox
+
+The sandbox write-protects plugin files, so git commands that rewrite them fail. Local settings allow them to run outside it: `git switch *`, `git reset --keep *`, `git pull --ff-only *`, `git restore *`. For the exclusion to match:
+
+- Run each one alone in its own Bash call, from the repo root, never chained with `&&` or `;`.
+- End it with `2>&1`. Otherwise the caveman hook, when installed, rewrites the command and the exclusion no longer matches.
 
 ### Local git vs GitHub MCP
 
