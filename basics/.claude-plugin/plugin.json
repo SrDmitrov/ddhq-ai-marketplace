@@ -1,7 +1,7 @@
 {
   "name": "basics",
   "description": "ddhq's general rules, guidelines, commands and hooks for AI agents",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "license": "GPL-3.0-only",
   "author": {
     "name": "Dominik Dimitrov"
