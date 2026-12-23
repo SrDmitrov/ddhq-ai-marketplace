@@ -1,9 +1,11 @@
 #!/bin/sh
 # statusline-command.sh — multi-line dashboard for Claude Code
-# Layout (branch and model are colored background pills):
+# Layout (branch and model are pills: colored text on white, glyph inverted):
 #   ╭─ ⎇ <branch>          red: main/master; orange: release/*, hotfix/*;
 #                          plain (no pill): bugfix/*, feature/*, featurette/*;
 #                          sky blue: name contains "develop"; green: anything else
+#        ⌂ <worktree>      after the branch, only in a linked worktree (not in
+#                          the main checkout): worktree folder name
 #   ├─ ✦ <model> [effort]  color by family: fable, opus, sonnet, haiku, else grey
 #   ╰─ ✉ <name> [<ref>]  # <uuid>
 #   (blank line)
@@ -28,13 +30,13 @@ input=$(cat)
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
-# print_bar_colored: print a 10-block bar for percentage $2 with filled blocks in color $1
+# print_bar_colored: print a 7-block bar for percentage $2 with filled blocks in color $1
 # $1 = ANSI color escape (e.g. '\033[0;32m'), $2 = integer percentage 0-100
 print_bar_colored() {
   color="$1"
   pct="$2"
-  filled_count=$(awk "BEGIN{printf \"%d\", int($pct / 10)}")
-  empty_count=$((10 - filled_count))
+  filled_count=$((pct * 7 / 100))
+  empty_count=$((7 - filled_count))
   if [ "$filled_count" -gt 0 ]; then
     printf "${color}"
     i=0
@@ -63,6 +65,15 @@ if [ -n "$wt_branch" ]; then
   branch="$wt_branch"
 else
   branch=$(git --no-optional-locks -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null)
+fi
+
+# Worktree folder name, only in a linked worktree: there the git dir differs
+# from the common dir shared with the main checkout
+worktree=""
+git_dir=$(git --no-optional-locks -C "$cwd" rev-parse --path-format=absolute --git-dir 2>/dev/null)
+git_common_dir=$(git --no-optional-locks -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+if [ "$git_dir" != "$git_common_dir" ]; then
+  worktree=$(basename "$(git --no-optional-locks -C "$cwd" rev-parse --show-toplevel 2>/dev/null)")
 fi
 
 model_id=$(echo "$input" | jq -r '.model.id // empty')
@@ -113,33 +124,39 @@ if [ -n "$peer_sock" ]; then
 fi
 short_id=$(printf '%s' "$session_id" | cut -c1-8)
 
-# Collect the tree rows as positional parameters. Branch and model are "pills":
-# padded text on a 256-color background (pill BG FG TEXT).
+# Collect the tree rows as positional parameters. Branch and model are "pills"
+# in a 256-color COLOR (pill COLOR GLYPH TEXT): white glyph on COLOR, then COLOR
+# text on white.
 pill() {
-  printf '\033[48;5;%s;38;5;%sm %s \033[0m' "$1" "$2" "$3"
+  printf '\033[48;5;%s;38;5;231m %s \033[48;5;231;38;5;%sm %s \033[0m' "$1" "$2" "$1" "$3"
 }
 # Prefix rules come before *develop*, so feature/develop-x stays plain
 case "$branch" in
-  main|master)                         branch_bg=124 ;;  # red: default branch
-  release/*|hotfix/*)                  branch_bg=130 ;;  # orange
-  bugfix/*|feature/*|featurette/*)     branch_bg=""  ;;  # no pill: work branch
-  *develop*)                           branch_bg=32  ;;  # sky blue
-  *)                                   branch_bg=28  ;;  # green
+  main|master)                         branch_color=124 ;;  # red: default branch
+  release/*|hotfix/*)                  branch_color=130 ;;  # orange
+  bugfix/*|feature/*|featurette/*)     branch_color=""  ;;  # no pill: work branch
+  *develop*)                           branch_color=32  ;;  # sky blue
+  *)                                   branch_color=28  ;;  # green
 esac
 case "$model_id" in
-  *fable*)  model_bg=90  ;;  # purple
-  *opus*)   model_bg=166 ;;  # orange
-  *sonnet*) model_bg=30  ;;  # teal
-  *haiku*)  model_bg=65  ;;  # sage green
-  *)        model_bg=238 ;;  # grey: unknown model
+  *fable*)  model_color=90  ;;  # purple
+  *opus*)   model_color=166 ;;  # orange
+  *sonnet*) model_color=30  ;;  # teal
+  *haiku*)  model_color=65  ;;  # sage green
+  *)        model_color=238 ;;  # grey: unknown model
 esac
 set --
-if [ -n "$branch_bg" ]; then
-  set -- "$@" "$(pill "$branch_bg" 231 "⎇ $branch")"
+branch_row=""
+worktree_fg="97"  # same text color as the branch
+if [ -n "$branch_color" ]; then
+  branch_row=$(pill "$branch_color" "⎇" "$branch")
+  worktree_fg="38;5;${branch_color}"
 elif [ -n "$branch" ]; then
-  set -- "$@" "$(printf '\033[0;97m⎇ %s\033[0m' "$branch")"
+  branch_row=$(printf '\033[0;97m⎇ %s\033[0m' "$branch")
 fi
-[ -n "$model_plain" ] && set -- "$@" "$(pill "$model_bg" 231 "✦ $model_plain")"
+[ -n "$worktree" ] && branch_row="${branch_row}$(printf '  \033[0;36m⌂ \033[0;%sm%s\033[0m' "$worktree_fg" "$worktree")"
+[ -n "$branch_row" ] && set -- "$@" "$branch_row"
+[ -n "$model_plain" ] && set -- "$@" "$(pill "$model_color" "✦" "$model_plain")"
 session_row=""
 [ -n "$peer_name" ] && session_row=$(printf '\033[0;97m✉ %s\033[0m' "$peer_name")
 [ -n "$peer_ref" ] && session_row="${session_row}$(printf ' \033[90m[%s]\033[0m' "$peer_ref")"

@@ -1,6 +1,6 @@
 ---
 name: install-statusline
-description: Installs ddhq's statusline (branch, session, model, context, cache, rate limit, running Android emulators) into the user's ~/.claude/ configuration.
+description: Installs ddhq's statusline (branch, worktree, session, model, context, cache, rate limit, running Android emulators) into the user's ~/.claude/ configuration.
 ---
 
 # Install statusline
