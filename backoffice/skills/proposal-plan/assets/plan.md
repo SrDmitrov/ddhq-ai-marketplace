@@ -89,16 +89,17 @@ the decision or phase it supports: what is run, who runs it, where
 
 ### QA
 
-<!-- The plan's QA section: the type (completa: skill qa con informe;
-ligera: comprobaciones en la sesión registradas en qa/results.json; ninguna,
-con el motivo), when QA starts, and the cases. Keep every case. -->
+<!-- The plan's QA section: the type (completa: skill qa-backend o qa-frontend,
+según `home_platform`, con informe; ligera: comprobaciones en la sesión
+registradas en qa/results.json; ninguna, con el motivo), when QA starts, and
+the cases. Keep every case. -->
 
 - **Tipo:** completa | ligera | ninguna ({motivo})
 - **Empieza:** {cuándo, p. ej. tras el último commit de implementación, antes de la PR}
 
 | # | Flujo | Plataforma | Resultado esperado | Quién |
 |---|---|---|---|---|
-| 1 | ... | ... | ... | agente / usuario |
+| 1 | ... | ... | ... | agente / usuario / `frontend:<plataforma>` |
 
 ## 6. Despliegue
 

@@ -25,7 +25,7 @@ Bug or proposal: a tracker's issue type is a hint (Bug: bug; Story, Epic or Feat
 
 Sources: the agents read only the MCP tools that setup enabled (`agent_tools` in `.claude/backoffice.json`); otherwise they take a source from the transcript. Before `new` or `amend` from a tracker issue or an email they cannot read, read the whole item in the session (the issue description, the email body).
 
-Screenshots: save them into the screenshot folder (`screenshots_dir`, `screenshots/` by default) and leave them there. Never copy them into an entry yourself: the BM moves those the session took for the entry into `evidences/` on the entry's next document event. When the transcript does not say what a screenshot shows, say it in `facts`. QA screenshots are the exception: the `qa` skill files them.
+Screenshots: save them into the screenshot folder (`screenshots_dir`, `screenshots/` by default) and leave them there. Never copy them into an entry yourself: the BM moves those the session took for the entry into `evidences/` on the entry's next document event. When the transcript does not say what a screenshot shows, say it in `facts`. QA screenshots are the exception: the QA skill files them.
 
 ## Protocol
 
@@ -41,13 +41,15 @@ A normal flow runs every phase in order: description, diagnosis, plan, implement
 
 Before an entry's plan is approved, ask the user with AskUserQuestion which QA they want:
 
-- `full`: the `qa` skill with its report, published as an artifact.
-- `light`: the session runs the plan's cases (manual checks, logs) and the `qa` skill records them in `qa/results.json`, without a report.
+- `full`: the QA skill with its report, published as an artifact.
+- `light`: the session runs the plan's cases (manual checks, logs) and the QA skill records them in `qa/results.json`, without a report.
 - `none`: no QA; the plan says why.
 
-Then give the plan a `## QA` section: the type, when QA starts (for example after the last implementation commit, before the PR), and the cases: flow, platform, expected result, and who runs each (agent or user). For `none`, write `none: <why>` under the heading. A hook denies ExitPlanMode for an entry's plan without a QA heading.
+The QA skill is `backoffice:qa-backend` when `home_platform` in `.claude/backoffice.json` is `backend`, else `backoffice:qa-frontend`. Design the plan's QA with it.
 
-When QA is due as the plan says: submit `implemented` if not done yet, then `qa-started`, then run the `qa` skill. With `none`: submit `qa-started`, and `merged` when the PR merges.
+Then give the plan a `## QA` section: the type, when QA starts (for example after the last implementation commit, before the PR), and the cases: flow, platform, expected result, and who runs each (agent or user; in a backend repository also `frontend:<platform>`). For `none`, write `none: <why>` under the heading. A hook denies ExitPlanMode for an entry's plan without a QA heading.
+
+When QA is due as the plan says: submit `implemented` if not done yet, then `qa-started`, then run the QA skill. With `none`: submit `qa-started`, and `merged` when the PR merges.
 
 ## Pull request
 
@@ -71,7 +73,7 @@ The backlog column `pr_status` (`draft`, `open`, `rc` for changes requested, `me
 | `tech-priority-set` / `tech-priority-cleared` | The technical team marks / unmarks the entry as technical priority, whatever its severity. | — |
 | `implemented` | The implementation is complete, tested and committed. | `facts` (branch, commits, verification) |
 | `pr-opened` | A pull request for the entry exists (draft or open), opened in the session or by the user. | `pr` (the PR URL); `facts` with the PR description when the session does not show it |
-| `qa-started` | QA starts as the plan's QA section says, or a merged entry needs QA again after a late bug. Run the `qa` skill with the plan's QA type. | — |
+| `qa-started` | QA starts as the plan's QA section says, or a merged entry needs QA again after a late bug. Run the QA skill (see QA in the plan) with the plan's QA type. | — |
 | `merged` / `reopened` / `deployed` | The PR is merged into the integration branch, after QA / from `qa` or `merged`; from `qa` only on the user's word, or for a finding that needs re-planning (then `plan-changed` with an annex) / the fix runs in production. | — |
 | `back-to-diagnosis` | From `plan`, `implementation` or `qa`, on the user's word: the diagnosis was recorded before the user confirmed it, work started before the protocol, or a finding invalidates the diagnosis, not only the plan. The branch stays recorded. Then follow the protocol again: `diagnosis-done`, `plan-approved` (rewrites `plan.md`). | — |
 | `closed` | The bug ends without a code change, from `created`, `diagnosis` or `plan`. | `reason`: `already-fixed`, `not-reproducible`, `duplicate` or `wont-fix`; `note` (e.g. the fixing commit or the duplicated entry) |

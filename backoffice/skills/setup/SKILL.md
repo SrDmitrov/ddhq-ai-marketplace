@@ -22,7 +22,7 @@ Ask only for what `unknown` lists, plus the tracker, with `AskUserQuestion`. Put
 
 | Key | Meaning | How to ask |
 |---|---|---|
-| `home_platform` | This repository's platform, e.g. `backend`; its plans are `plan.md` | Offer the stack the repository's files show |
+| `home_platform` | This repository's platform, e.g. `backend`; its plans are `plan.md`. It must be exactly `backend` for the delegated QA flow (a frontend session runs the app cases) | Offer the stack the repository's files show |
 | `platforms` | Other platforms an entry can involve: CSV value → plan file names, e.g. `{"apps": ["android", "ios"], "web": ["web"]}`; `{}` when none | Multi-select of likely values, or none |
 | `agent_tools` | Exact names of the MCP tools the background agents may call, read-only (the guard denies every other MCP tool to them); `[]` for none | Ask which MCP servers the agents may use. List this session's MCP servers from its tool names (`mcp__<server>__<tool>`, deferred tools included) and suggest first those for trackers and mail: Jira, Atlassian, Trello, Linear, GitHub, Outlook, Microsoft 365, Gmail. Multi-select. For each chosen server store only its read tools (get, search, list, read); never a tool that creates, edits, sends or deletes |
 | `screenshots_dir` | Folder, relative to the repository root, where screenshot tools save (adbmm saves to `screenshots/`). A BM moves the screenshots a session took for an entry into its `evidences/` on the next document event | Offer `screenshots` first; another folder only if the project's screenshot tool saves elsewhere. Must not be inside the docs root |

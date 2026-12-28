@@ -53,7 +53,8 @@ def main():
     if not hits:
         return
     bmlog.log(project, event, NUDGE, entries=[backlog.folder_label(e) for e in hits])
-    emit({"hookSpecificOutput": {"hookEventName": name, "additionalContext": " ".join(reminder(e) for e in hits)}})
+    text = " ".join(reminder(e) for e in hits) + " Design the plan's QA with `%s`." % project.qa_skill()
+    emit({"hookSpecificOutput": {"hookEventName": name, "additionalContext": text}})
 
 
 if __name__ == "__main__":
