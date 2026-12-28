@@ -12,7 +12,7 @@ never read as a git invocation, and only real git segments are checked:
                     depending on DDHQ_ALLOW_GIT
 
 Day-to-day git writes. A project opts in via DDHQ_ALLOW_GIT in the "env" block
-of its .claude/settings.json (set by the install-rules skill):
+of its .claude/settings.json (set by the basics plugin's install-rules skill):
   unset/other  commit, push, checkout and branch are blocked
   local        commit, checkout and branch allowed; push blocked
   1            commit, push, checkout and branch allowed

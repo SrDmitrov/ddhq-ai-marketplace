@@ -7,7 +7,12 @@
     {
       "name": "basic-setup",
       "source": "./basics",
-      "description": "ddhq's general rules, guidelines and hooks for AI agents."
+      "description": "ddhq's general rules, guidelines and skills for AI agents."
+    },
+    {
+      "name": "restrictions",
+      "source": "./restrictions",
+      "description": "Hooks that block dangerous git and file operations, and commits or new branches on an out-of-date checkout."
     },
     {
       "name": "masker",

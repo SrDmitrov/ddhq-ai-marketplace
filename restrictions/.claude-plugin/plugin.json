@@ -1,0 +1,9 @@
+{
+  "name": "restrictions",
+  "description": "Hooks that block dangerous git and file operations, and commits or new branches on an out-of-date checkout",
+  "version": "0.1.0",
+  "license": "GPL-3.0-only",
+  "author": {
+    "name": "Dominik Dimitrov"
+  }
+}

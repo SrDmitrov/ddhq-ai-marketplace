@@ -1,17 +1,12 @@
 #!/usr/bin/env python3
-"""Detect project copies of the basics plugin hooks.
+"""SessionStart hook: detect project copies of the restrictions plugin hooks.
 
 Older setups copied the hooks into the project's .claude/hooks/ and registered
 them in .claude/settings.json. Those copies run next to the plugin's own hooks,
 and the stricter one wins, so an outdated copy keeps blocking what the plugin
 now allows.
 
-Usage:
-  check_stale_hooks.py           SessionStart hook: reads the hook JSON on stdin
-                                 and prints a warning as hook JSON, or nothing.
-  check_stale_hooks.py --list [DIR]
-                                 Prints one finding per line for DIR (default:
-                                 the current directory), or nothing.
+Reads the hook JSON on stdin and prints a warning as hook JSON, or nothing.
 Always exits 0.
 """
 
@@ -45,12 +40,7 @@ def find_stale(project_dir):
     return findings
 
 
-def main(argv):
-    if argv[1:2] == ["--list"]:
-        for line in find_stale(argv[2] if len(argv) > 2 else os.getcwd()):
-            print(line)
-        return 0
-
+def main():
     try:
         data = json.load(sys.stdin)
     except ValueError:
@@ -60,10 +50,10 @@ def main(argv):
     if not findings:
         return 0
     text = (
-        "Stale copies of the basics plugin hooks found in this project. They run next to the "
+        "Stale copies of the restrictions plugin hooks found in this project. They run next to the "
         "plugin's own hooks and may block commands the plugin allows:\n- "
         + "\n- ".join(findings)
-        + "\nRun /basics:install-rules to remove them, or delete the files and their settings entries."
+        + "\nAsk the user whether to remove them: delete the listed files and their settings entries, and keep all other settings."
     )
     print(json.dumps({
         "systemMessage": text,
@@ -73,4 +63,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(main())

@@ -39,9 +39,9 @@ on `FETCH_HEAD` the same way. So enter the worktree first; do not try `git -C` a
    instruction to use that tool. Never pass `name`: it creates a new worktree. `cd` is not a
    substitute, because it does not change what the sandbox allows.
 2. **Sync.** Run `git fetch`, then `git pull --ff-only`. Skip the pull if the branch has no remote
-   counterpart. A hook blocks the commit when the last fetch is older than 15 minutes, and each
-   worktree has its own fetch record, so a fetch in the main checkout does not count. If the pull
-   fails, stop and report it.
+   counterpart. The `restrictions` plugin, when installed, blocks the commit when the last fetch is
+   older than 15 minutes, and each worktree has its own fetch record, so a fetch in the main checkout
+   does not count. If the pull fails, stop and report it.
 3. **Commit.** Stage only the files of this change, by name; if the user already staged some, commit
    just those. Pass the message with a heredoc so line breaks survive:
 
