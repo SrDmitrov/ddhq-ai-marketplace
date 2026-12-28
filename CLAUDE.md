@@ -4,7 +4,8 @@
 
 This repository is a Claude Code plugin marketplace (`ddhq-mkpl`, see `.claude-plugin/marketplace.json`). Each plugin lives in its own directory:
 
-- `basics/` (`basic-setup`): ddhq's general rules, guidelines, skills and hooks for AI agents.
+- `basics/` (`basic-setup`): ddhq's general rules, guidelines and skills for AI agents.
+- `restrictions/`: hooks that block dangerous git and file operations, and commits or new branches on an out-of-date checkout.
 - `adbmm/`: ADB middle man, an MCP server that lets the agent drive Android emulators for integration tests and QA.
 - `chat-replay/`: turns a Claude Code `/export` into an animated terminal replay, published as an artifact or standalone HTML page.
 - `backoffice/`: keeps bug and proposal documentation and their backlogs up to date (backlog script, background agents, hooks).
@@ -22,7 +23,7 @@ This repository is a Claude Code plugin marketplace (`ddhq-mkpl`, see `.claude-p
   - `chore/<short-desc>`: repo-wide work (docs, CLAUDE.md, marketplace).
 
   One feature or bugfix per branch.
-- **Hard rule:** run `git fetch` and `git pull --ff-only` before every commit and before creating a branch. A `basics` hook (`require_git_sync.py`) blocks a commit or a new branch when the last fetch is older than 15 minutes or the branch is behind its remote. A branch with no remote counterpart yet only needs the fetch.
+- **Hard rule:** run `git fetch` and `git pull --ff-only` before every commit and before creating a branch. A `restrictions` hook (`require_git_sync.py`) blocks a commit or a new branch when the last fetch is older than 15 minutes or the branch is behind its remote. A branch with no remote counterpart yet only needs the fetch.
 
 ## Finishing a change
 

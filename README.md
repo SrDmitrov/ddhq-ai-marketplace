@@ -17,7 +17,8 @@ This installs the latest release, from the `main` branch.
 
 | Plugin | What it does |
 | --- | --- |
-| `basic-setup` | ddhq's rules, guidelines, skills and hooks. The "eat your vegetables" plugin. |
+| `basic-setup` | ddhq's rules, guidelines and skills. The "eat your vegetables" plugin. |
+| `restrictions` | Hooks that block dangerous git and file operations, and commits on a stale branch. The adult in the room. |
 | `adbmm` | ADB middle man: an MCP server that lets the agent drive Android emulators for tests and QA. Your emulator now has a babysitter. |
 | `backoffice` | Keeps bug and proposal docs and their backlogs up to date, so you don't have to pretend you will. |
 | `chat-replay` | Turns a Claude Code `/export` into an animated terminal replay. Relive your best prompts. And your worst. |
