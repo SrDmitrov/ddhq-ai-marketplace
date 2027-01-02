@@ -42,11 +42,13 @@ Upload one image per call, so that each URL maps clearly to its file and one fai
 
 ```bash
 file="/path/to/image.jpeg"
-curl -sS -X POST "https://imageupload.app/api/1/upload" \
-  -H "Authorization: Bearer $IMAGEUPLOAD_TOKEN" \
-  -F "images=@\"$file\""
+printf 'Authorization: Bearer %s\n' "$IMAGEUPLOAD_TOKEN" |
+  curl -sS -X POST "https://imageupload.app/api/1/upload" \
+    -H @- \
+    -F "images=@\"$file\""
 ```
 
+- Keep the header piped through `-H @-`: as a `curl` argument, the key would be visible in the process list.
 - Keep the inner quotes: without them, curl splits the path at commas and semicolons.
 - The limit is 32MB per file.
 - In a sandbox, two hosts must be allowed: `imageupload.app` (upload) and `i.imageupload.app` (the check in step 5). If the sandbox blocks them, ask the user to add both to `sandbox.network.allowedDomains` in `~/.claude/settings.json`:
