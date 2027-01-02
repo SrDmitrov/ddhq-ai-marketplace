@@ -1,7 +1,8 @@
 {
   "name": "ddhq-mkpl",
   "owner": {
-    "name": "Dominik Dimitrov"
+    "name": "Dominik Dimitrov",
+    "email": "dominik.dimitrov@protonmail.com"
   },
   "plugins": [
     {
@@ -56,6 +57,7 @@
     }
   ],
   "renames": {
+    "rules-and-guidelines": "basics",
     "basic-setup": "basics"
   }
 }

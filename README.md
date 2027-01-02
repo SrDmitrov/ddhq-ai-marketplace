@@ -36,16 +36,41 @@ The repo follows gitflow:
 - `develop` is the integration branch.
 - Every feature or bugfix gets its own branch off `develop` (`feature/...`, `bugfix/...`, `chore/...`) and a PR back into `develop`.
 
-### Testing unreleased changes
+### Installing from `develop`
 
-**Add the marketplace from your local clone, not from the GitHub repo.** The GitHub marketplace only ever serves `main`, so it never has your unreleased changes.
+To use what is merged but not released yet, add the marketplace from the `develop` branch:
+
+```
+/plugin marketplace add SrDmitrov/ddhq-ai-marketplace#develop
+/plugin install <plugin>@ddhq-mkpl
+```
+
+### Testing local changes
+
+To test changes you have not pushed or merged yet, add the marketplace from your local clone:
 
 ```
 /plugin marketplace add /path/to/ddhq-ai-marketplace
 /plugin install <plugin>@ddhq-mkpl
 ```
 
-Plugins then load from your working tree, on whatever branch you have checked out. Both sources register as `ddhq-mkpl`. Remove the GitHub one from the project first (`/plugin marketplace remove ddhq-mkpl`), or test in a separate project.
+Plugins then load from your working tree, on whatever branch you have checked out.
+
+### Switching between sources
+
+`main`, `develop` and a local clone all register as `ddhq-mkpl`, so only one can be active at a time. Remove the current one before adding another (`/plugin marketplace remove ddhq-mkpl`), then check that the plugins you use are still installed.
+
+If adding fails because the source "doesn't match its extraKnownMarketplaces entry", update the `ddhq-mkpl` entry in `~/.claude/settings.json`. For `develop`, it is:
+
+```json
+"ddhq-mkpl": {
+  "source": {
+    "source": "github",
+    "repo": "SrDmitrov/ddhq-ai-marketplace",
+    "ref": "develop"
+  }
+}
+```
 
 ## Contributing
 
