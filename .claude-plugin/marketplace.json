@@ -5,9 +5,14 @@
   },
   "plugins": [
     {
-      "name": "basic-setup",
+      "name": "basics",
       "source": "./basics",
-      "description": "ddhq's general rules, guidelines and skills for AI agents."
+      "description": "ddhq's general rules and project setup for AI agents."
+    },
+    {
+      "name": "git-tools",
+      "source": "./git-tools",
+      "description": "Git and pull request helpers for AI agents: commit messages in the team format, PR descriptions, and reading Bitbucket PRs."
     },
     {
       "name": "restrictions",
@@ -47,7 +52,10 @@
     {
       "name": "handy-tools",
       "source": "./handy-tools",
-      "description": "Small utilities for AI agents, such as uploading a local image to get a public URL."
+      "description": "Small utilities for AI agents: image uploads, ASCII diagrams and Bash scripts."
     }
-  ]
+  ],
+  "renames": {
+    "basic-setup": "basics"
+  }
 }

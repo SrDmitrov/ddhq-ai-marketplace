@@ -1,15 +1,4 @@
----
-name: decision-tree-generator
-description: >
-  Generates visual ASCII decision tree diagrams from code snippets, logic descriptions, or verbal workflows.
-  Use this skill whenever the user wants to visualize branching logic, understand a conditional flow,
-  map out an algorithm's decision points, or turn code/pseudocode into a readable decision diagram.
-  Trigger on phrases like "decision tree", "flow diagram", "visualize this logic", "map this flow",
-  "show me the branches", "draw the decision", or when the user pastes code and asks to "understand",
-  "explain", or "diagram" it.
----
-
-# Decision Tree Generator
+# Decision trees
 
 Produce a clear ASCII decision tree from code, pseudocode, or a natural-language description of logic.
 Follow the four phases below in order. The output is the diagram — not a prose explanation of it.
@@ -41,7 +30,7 @@ Represent mutual exclusivity as a single branch point, not as two separate check
 
 ## Phase 4 — Visual Synthesis (Output)
 
-Use the standard style defined in `references/visual-styles.md`. The canonical example in that file is the reference template — match it glyph-for-glyph.
+Use the standard style defined in [visual-styles.md](visual-styles.md). The canonical example in that file is the reference template — match it glyph-for-glyph.
 
 ### Layout rules (non-negotiable)
 - **All decision and action nodes MUST use box borders** (`┌─┐ │ │ └─┘`). Only triggers and terminals use plain `[ ]`.

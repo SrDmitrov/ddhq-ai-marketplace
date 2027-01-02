@@ -1,15 +1,22 @@
 ---
 name: diagram-generator
-description: Generate consistent ASCII diagrams for flows or processes. Use when the user asks for a diagram, flow, decision tree or process visualization.
+description: >
+  Generates consistent ASCII diagrams of flows, processes and architectures, and decision trees from code,
+  pseudocode or a description of the logic. Use when the user asks for a diagram, flow, decision tree or process
+  visualization, wants to understand branching logic or map an algorithm's decision points, says "visualize this
+  logic", "map this flow", "show me the branches" or "draw the decision", or pastes code and asks to "diagram" it.
 ---
 
 # Diagram Generator
 
 This skill enables the generation of consistent and visually appealing ASCII diagrams to represent flows, processes, or architectures.
 
-## Workflow
+## Choose the type
 
-When asked to generate a diagram, follow these steps:
+- **Decision tree**: the subject is branching logic (conditions, guard clauses, error paths), from code or a description. Follow [references/decision-tree.md](references/decision-tree.md) and skip the rest of this file. It has its own style, so do not ask for one.
+- **Any other diagram**: follow the workflow below.
+
+## Workflow
 
 1. **Ask for Style**: If user doesn't specify the style, you must ask if they prefer a **Simple** (Example 1) or **Fancy** (Example 2) style.
 2. **Consult Examples**: Refer to [references/examples.md](references/examples.md) to understand the visual language of each style.
@@ -34,3 +41,5 @@ When asked to generate a diagram, follow these steps:
 
 ### references/
 - [examples.md](references/examples.md): Contains the reference ASCII diagrams for Simple and Fancy styles.
+- [decision-tree.md](references/decision-tree.md): The method for decision trees.
+- [visual-styles.md](references/visual-styles.md): The reference decision tree.

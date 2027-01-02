@@ -1,0 +1,9 @@
+{
+  "name": "git-tools",
+  "description": "Git and pull request helpers for AI agents: commit messages in the team format, PR descriptions, and reading Bitbucket PRs.",
+  "version": "0.1.0",
+  "license": "GPL-3.0-only",
+  "author": {
+    "name": "Dominik Dimitrov"
+  }
+}
