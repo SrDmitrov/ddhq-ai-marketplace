@@ -40,3 +40,10 @@ If you use the Bash sandbox, also allow the two hosts the skill calls, in the sa
 | Skill | What it does |
 | --- | --- |
 | `upload-image` | Uploads a local image and returns a public URL to embed in PRs, emails, messages, Markdown or HTML. Uploaded links are public. |
+| `diagram-generator` | Draws ASCII diagrams of flows and processes, and decision trees from code or a description of the logic. |
+| `script-creator` | Writes Bash scripts at one of three levels: Simple, Intermediate or Advanced. |
+| `brew-coffee` | Serves an ASCII cup of coffee with an "expert". No functionality, just entertainment. |
+
+## Pairs well with
+
+Not required: `git-tools` writes PR descriptions, and `upload-image` gives you the image URLs to put in them.

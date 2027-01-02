@@ -1,8 +1,8 @@
 {
   "name": "handy-tools",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "GPL-3.0-only",
-  "description": "Small utilities for AI agents, such as uploading a local image to get a public URL.",
+  "description": "Small utilities for AI agents: image uploads, ASCII diagrams and Bash scripts.",
   "author": {
     "name": "Dominik Dimitrov"
   }
