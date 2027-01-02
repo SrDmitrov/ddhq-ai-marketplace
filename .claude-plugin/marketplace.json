@@ -43,6 +43,11 @@
       "name": "estimate-better",
       "source": "./estimate-better",
       "description": "Estimation knowledge for AI agents: a generic method for effort estimates of tickets, bugs and plans, with anchored size scales per domain."
+    },
+    {
+      "name": "handy-tools",
+      "source": "./handy-tools",
+      "description": "Small utilities for AI agents, such as uploading a local image to get a public URL."
     }
   ]
 }
