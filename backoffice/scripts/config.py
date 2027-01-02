@@ -155,6 +155,10 @@ class Project:
         tools = list(self.cfg["agent_tools"]) + [t for s in self.cfg.get("sources") or [] for t in LEGACY_SOURCES.get(s, [])]
         return [t for i, t in enumerate(tools) if t not in tools[:i]]
 
+    def qa_skill(self):
+        """The skill that designs and runs this repository's QA."""
+        return "backoffice:qa-backend" if self.cfg["home_platform"] == "backend" else "backoffice:qa-frontend"
+
     def close_reasons(self):
         return self.kinds_all["close_reasons"]
 

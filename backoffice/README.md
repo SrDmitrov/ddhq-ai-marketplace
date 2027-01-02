@@ -38,7 +38,7 @@ Transitions, required fields and board columns live in [kinds.json](kinds.json).
 
 ## Plan QA
 
-Before an entry's plan is approved, the session asks which QA the user wants (`full`: the `qa` skill with its report; `light`: in-session checks recorded in `qa/results.json`; `none`, with the reason) and writes a `## QA` section into the plan: type, when QA starts, cases and who runs each. When planning starts (EnterPlanMode, or a prompt in plan mode) for an entry before its plan, a hook reminds the session that the diagnosis or analysis comes first and needs the user's confirmation. A PreToolUse hook on ExitPlanMode denies a plan for an entry before implementation that has no QA heading. The BM renders it under `Verificación` › `QA` in `plan.md`, and the `qa` skill starts from those cases.
+Before an entry's plan is approved, the session asks which QA the user wants (`full`: the QA skill with its report; `light`: in-session checks recorded in `qa/results.json`; `none`, with the reason) and writes a `## QA` section into the plan: type, when QA starts, cases and who runs each. When planning starts (EnterPlanMode, or a prompt in plan mode) for an entry before its plan, a hook reminds the session that the diagnosis or analysis comes first and needs the user's confirmation, and to design the plan's QA with the repository's QA skill (`qa-backend` when `home_platform` is `backend`, else `qa-frontend`). A case is run by the agent, the user or, from a backend, `frontend:<platform>`. A PreToolUse hook on ExitPlanMode denies a plan for an entry before implementation that has no QA heading. The BM renders it under `Verificación` › `QA` in `plan.md`, and the QA skill starts from those cases.
 
 ## Pull requests
 
@@ -95,9 +95,17 @@ While a Claude Code session is open in the project, the plugin's MCP server (`bo
 
 ## QA
 
-The `qa` skill (`/backoffice:qa <entries>`) runs QA in the main session, for bugs and proposals alike. It plans cases per platform, gets your approval, executes them, records evidence and results, and reports. Platform rules live in `skills/qa/references/` (backend, Android, web; iOS cases go to you as a manual checklist).
+QA runs in the main session, for bugs and proposals alike: it plans cases per platform, gets your approval, executes them, records evidence and results, and reports. The skill depends on `home_platform`:
 
-- Working files go in `<entry>/qa/`: `results.json`, `<CASE-ID>/` evidence and `notes.md`, `_shared/`, `_scripts/`, `_host/`. The guard lets the main session write there without asking.
+- `/backoffice:qa-backend <entries>` (`backend`): designs the cases with the app in mind, runs the ones the app cannot reach, and sends the app cases to a frontend session.
+- `/backoffice:qa-frontend <entries>` (any other): builds, runs and reports the repository's own entries, fixing no code.
+- `qa-frontend-delegated`: fires on a `QA REQUEST` message from a backend session. The frontend repository needs the plugin enabled, not set up.
+
+The shared procedure is `skills/qa/` (not a command). Platform rules live in `skills/qa/references/` (backend, Android, web; iOS cases go to you as a manual checklist).
+
+Delegated flow: once the environment, account and fixtures are proven, the backend finds the tester session, writes a form into `qa/_delegated/R<n>.md` and sends `QA REQUEST` with its path. The frontend runs the cases, fills a copy in its scratchpad and answers `QA REPORT`. The backend copies the report and evidence into the entry, verifies on the server, and records the results. An obvious fix for a failure caused by the change is applied and re-sent; anything else is asked.
+
+- Working files go in `<entry>/qa/`: `results.json`, `<CASE-ID>/` evidence and `notes.md`, `_shared/`, `_scripts/`, `_host/`, `_delegated/`. The guard lets the main session write there without asking.
 - `bm.py qa-report <entry>` validates `results.json` and renders `<entry>/qa_report.html`. The skill publishes it as an artifact and keeps the link in `results.json`.
 - The board shows the `qa` column and lists the files of `qa/` in the entry modal. The HTML report shows as text there; use the artifact link.
 - QA ends in `merged` only when the PR merges. Failures stay in `qa`; `reopened` needs your word or a finding that needs re-planning.
@@ -120,7 +128,7 @@ Hooks append to `<state_dir>/logs/<date>_<session>/events.jsonl` and archive BM 
 kinds.json              per kind: statuses, events, fields, board columns, agent, handoff skill
 config.example.json     project configuration template
 agents/                 backoffice-manager-bugs, backoffice-manager-proposals
-skills/                 setup, qa (shared QA harness, report template, platform references), create-pr (shared PR procedure, stack templates) and create-pr-<provider>, jira-ticket (main session only), backoffice-format (shared), bug-*/proposal-* handoff and file skills with templates
+skills/                 setup, qa (shared QA procedure, report template, platform and delegation references), qa-backend (with the request form), qa-frontend, qa-frontend-delegated, create-pr (shared PR procedure, stack templates) and create-pr-<provider>, jira-ticket (main session only), backoffice-format (shared), bug-*/proposal-* handoff and file skills with templates
 hooks/                  hooks.json and the hook scripts
 scripts/                bm.py and its modules, setup.py, bm_report.py, board_server.py (MCP + HTTP)
 .mcp.json               starts board_server.py with each session
