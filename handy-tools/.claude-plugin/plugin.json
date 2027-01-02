@@ -1,0 +1,9 @@
+{
+  "name": "handy-tools",
+  "version": "0.1.0",
+  "license": "GPL-3.0-only",
+  "description": "Small utilities for AI agents, such as uploading a local image to get a public URL.",
+  "author": {
+    "name": "Dominik Dimitrov"
+  }
+}

@@ -23,6 +23,7 @@ This installs the latest release, from the `main` branch.
 | `backoffice` | Keeps bug and proposal docs and their backlogs up to date, so you don't have to pretend you will. |
 | `chat-replay` | Turns a Claude Code `/export` into an animated terminal replay. Relive your best prompts. And your worst. |
 | `estimate-better` | A method for effort estimates with anchored size scales. "Two days" will now come with reasons. |
+| `handy-tools` | Small utilities, starting with image uploads that hand you a public URL. The junk drawer, but tidy. |
 | `masker` | Masks secrets before the model reads them and refuses writes that carry a mask. Your `.env` stays your business. |
 | `poketokenbar-utils` | Makes the PokeTokenBar pet react to Claude Code: working, waiting, done. Purely essential. |
 

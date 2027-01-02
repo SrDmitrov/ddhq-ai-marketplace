@@ -10,6 +10,7 @@ This repository is a Claude Code plugin marketplace (`ddhq-mkpl`, see `.claude-p
 - `chat-replay/`: turns a Claude Code `/export` into an animated terminal replay, published as an artifact or standalone HTML page.
 - `backoffice/`: keeps bug and proposal documentation and their backlogs up to date (backlog script, background agents, hooks).
 - `estimate-better/`: estimation knowledge, a generic effort-estimate method with anchored size scales per domain.
+- `handy-tools/`: small utilities for agents, such as uploading a local image to get a public URL.
 - `mods/masker/`: masks secrets before the model reads them, using env values and betterleaks-derived rules; refuses writes that carry a mask.
 - `mods/poketokenbar-utils/`: makes the PokeTokenBar floating pet follow Claude Code activity (working, waiting for input, done).
 
