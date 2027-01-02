@@ -56,6 +56,7 @@
     }
   ],
   "renames": {
+    "rules-and-guidelines": "basics",
     "basic-setup": "basics"
   }
 }
