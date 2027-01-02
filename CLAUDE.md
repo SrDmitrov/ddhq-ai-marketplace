@@ -61,4 +61,7 @@ The sandbox write-protects plugin files, so git commands that rewrite them fail.
 
 ## Dev testing
 
-The GitHub marketplace serves `main` only. Test unreleased changes by adding this working copy as a local marketplace (`/plugin marketplace add <path-to-this-repo>`), not the GitHub repo. See `README.md`.
+The GitHub marketplace serves `main` by default. See `README.md` for the two ways to get unreleased changes:
+
+- Merged into `develop`: add the GitHub marketplace pinned to that branch (`SrDmitrov/ddhq-ai-marketplace#develop`).
+- Not pushed or merged yet: add this working copy as a local marketplace (`/plugin marketplace add <path-to-this-repo>`).
